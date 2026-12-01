@@ -1,0 +1,744 @@
+{% extends "base.html" %}
+{% load humanize %}
+{% block title %}Estado de Cuenta — {{ cliente.nombre_completo }}{% endblock %}
+{% block content %}
+<!-- Selector Superior Rápido de Cliente -->
+<div class="bg-white border border-slate-200/80 rounded-xl p-4 mb-5 flex flex-wrap items-center justify-between gap-3 shadow-sm">
+  <form method="get" action="{% url 'tablero:estado_cuenta' %}" class="flex items-center gap-2.5 flex-1 min-w-[240px]">
+    <label class="text-xs font-semibold text-slate-500 shrink-0">Cliente:</label>
+    <select name="cliente_id" onchange="this.form.submit()"
+            class="w-full max-w-md rounded-lg bg-white border border-slate-300 px-3 py-2 text-sm text-slate-900 font-semibold focus:outline-none focus:border-verde focus:ring-2 focus:ring-verde/15">
+      {% for cli_opt in clientes_selector %}
+        <option value="{{ cli_opt.id|unlocalize }}" {% if cli_opt.id == cliente.id %}selected{% endif %}>
+          {{ cli_opt.nombre_completo }} {% if cli_opt.codigo_legacy %}({{ cli_opt.codigo_legacy }}){% endif %}
+        </option>
+      {% endfor %}
+    </select>
+  </form>
+
+  <div class="flex flex-wrap gap-2">
+    <a href="{% url 'tablero:editar_cliente' cliente.id %}"
+       class="px-3.5 py-2 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold shadow-sm transition">
+      Editar datos
+    </a>
+    <a href="{% url 'tablero:calculadora' %}?cliente_id={{ cliente.id|unlocalize }}"
+       class="px-3.5 py-2 rounded-lg bg-verde hover:bg-verde-prof text-white text-xs font-semibold shadow-sm transition">
+      + Nuevo Préstamo
+    </a>
+  </div>
+</div>
+
+<!-- Alertas de Riesgo del Círculo de Confianza (RF-02) -->
+{% if conducta.circulo_bloqueado %}
+<div class="mb-5 rounded-xl bg-rose-50 border border-rose-200 px-4 py-3 flex items-start justify-between gap-3">
+  <div>
+    <p class="text-xs font-bold text-rose-800 uppercase tracking-wide">Alerta de Círculo Bloqueado</p>
+    <p class="text-xs text-rose-700 mt-0.5">{{ conducta.motivo_alerta_circulo }}. Regla de cartera: no otorgar nuevos créditos hasta regularizar el círculo.</p>
+  </div>
+</div>
+{% elif conducta.circulo_con_atraso %}
+<div class="mb-5 rounded-xl bg-amber-50/80 border border-amber-200 px-4 py-3">
+  <p class="text-xs font-bold text-amber-800 uppercase tracking-wide">Atención en Círculo de Recomendación</p>
+  <p class="text-xs text-amber-700 mt-0.5">{{ conducta.motivo_alerta_circulo }}.</p>
+</div>
+{% endif %}
+
+<!-- ========================================================================= -->
+<!-- MODO CALLE MÓVIL (< lg): KPI Protagonista + Acciones al Pulgar + Tarjetas -->
+<!-- ========================================================================= -->
+<section class="lg:hidden mb-5 space-y-4">
+  <div class="bg-white border border-slate-200/80 rounded-xl p-4 shadow-sm">
+    <div class="flex items-center justify-between gap-2">
+      <span class="px-2 py-0.5 rounded bg-slate-100 text-[11px] font-semibold text-slate-600 num">{{ cliente.codigo_legacy|default:"Sin código" }}</span>
+      <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-semibold
+        {% if conducta.nivel_semaforo == 'VERDE' %}bg-emerald-50 text-emerald-700
+        {% elif conducta.nivel_semaforo == 'AMBAR' %}bg-amber-50 text-amber-700
+        {% elif conducta.nivel_semaforo == 'ROJO' %}bg-rose-50 text-rose-700
+        {% else %}bg-slate-100 text-slate-600{% endif %}">
+        {{ conducta.etiqueta_semaforo }}
+      </span>
+    </div>
+    <h2 class="font-display font-bold text-xl text-slate-900 mt-1.5">{{ cliente.nombre_completo }}</h2>
+
+    <!-- KPI Protagonista: Saldo Activo Hoy -->
+    <div class="mt-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
+      <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Saldo activo hoy</p>
+      <div class="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1 num">
+        <span class="font-display font-extrabold text-2xl {% if cant_vencidas %}text-rose-600{% else %}text-slate-900{% endif %}">
+          ARS {{ ind_activos.saldo.ARS|floatformat:0|intcomma }}
+        </span>
+        {% if ind_activos.saldo.USD > 0 %}
+          <span class="font-display font-extrabold text-xl text-slate-900">
+            · USD {{ ind_activos.saldo.USD|floatformat:2|intcomma }}
+          </span>
+        {% endif %}
+      </div>
+      <p class="text-[11px] text-slate-500 mt-1 num">
+        {{ cant_pendientes }} cuota(s) pendiente(s){% if cant_vencidas %} · <span class="text-rose-600 font-semibold">{{ cant_vencidas }} vencida(s)</span>{% endif %}
+      </p>
+    </div>
+
+    <!-- Botones Grandes al Pulgar -->
+    <div class="grid grid-cols-3 gap-2 mt-3">
+      {% if prestamos_activos %}
+        <a href="#panel-cobro-flexible" class="py-2.5 rounded-lg bg-verde text-white text-center text-xs font-bold shadow-sm">
+          Cobrar
+        </a>
+      {% endif %}
+      {% if cliente.telefono_whatsapp %}
+        <a href="https://wa.me/{{ cliente.telefono_whatsapp }}" target="_blank"
+           class="py-2.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-center text-xs font-semibold">
+          WhatsApp
+        </a>
+      {% endif %}
+      {% if cliente.telefono %}
+        <a href="tel:{{ cliente.telefono }}"
+           class="py-2.5 rounded-lg bg-white border border-slate-200 text-slate-700 text-center text-xs font-semibold">
+          Llamar
+        </a>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Tarjetas Móviles de Cuotas Pendientes (Cero scroll horizontal) -->
+  <div class="bg-white border border-slate-200/80 rounded-xl overflow-hidden shadow-sm">
+    <div class="px-4 py-2.5 bg-slate-50 border-b border-slate-200/80 text-xs font-semibold text-slate-800">
+      Cuotas pendientes de cobro ({{ cuotas_pendientes_calle|length }})
+    </div>
+    <div class="divide-y divide-slate-100">
+      {% for c in cuotas_pendientes_calle %}
+        <div class="p-3.5 space-y-2 text-xs">
+          <div class="flex items-center justify-between gap-2">
+            <div class="font-semibold text-slate-900 num">
+              #{{ c.prestamo.id_legacy|default:c.prestamo_id|unlocalize }} ·
+              {% if c.concepto == 'RECARGO' %}Recargo {{ c.numero }}{% else %}Cuota {{ c.numero }}{% endif %}
+            </div>
+            <span class="font-display font-bold text-sm text-slate-900 num">
+              {{ c.prestamo.moneda }} {{ c.saldo|floatformat:2|intcomma }}
+            </span>
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="text-[11px] num {% if c.estado == 'VENCIDO' or c.estado == 'PARCIAL_VENCIDO' %}text-rose-600 font-medium{% else %}text-slate-500{% endif %}">
+              <button type="button"
+                      onclick="abrirModalVencimiento('{{ c.id|unlocalize }}', '#{{ c.prestamo.id_legacy|default:c.prestamo_id|unlocalize }} · Cuota {{ c.numero }}', '{{ c.fecha_vencimiento|date:'Y-m-d' }}', '{{ c.prestamo.fecha_otorgamiento|date:'Y-m-d' }}')"
+                      class="inline-flex items-center gap-1 underline decoration-dotted underline-offset-2 hover:text-verde transition"
+                      title="Cambiar fecha de vencimiento">
+                Vence {{ c.fecha_vencimiento|date:"d/m/Y" }} ✎
+              </button>
+              · {{ c.leyenda_dias }}
+              {% if c.fecha_promesa %}<span class="block text-amber-700 font-semibold">Promesa: {{ c.fecha_promesa|date:"d/m/Y" }}</span>{% endif %}
+            </div>
+            <div class="flex items-center gap-1.5">
+              <form method="post" action="{% url 'tablero:alternar_listo_cuota' c.id %}" class="inline">
+                {% csrf_token %}
+                <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                <button type="submit"
+                        class="px-2.5 py-1.5 rounded-md text-[11px] font-semibold border
+                               {% if c.listo_para_cobrar %}bg-emerald-600 text-white border-emerald-600{% else %}bg-white text-slate-600 border-slate-200{% endif %}">
+                  {% if c.listo_para_cobrar %}✓ Listo{% else %}Listo{% endif %}
+                </button>
+              </form>
+              <button type="button"
+                      onclick="const f=prompt('Fecha prometida (AAAA-MM-DD, vacío para limpiar):','{% if c.fecha_promesa %}{{ c.fecha_promesa|date:'Y-m-d' }}{% else %}{{ hoy|date:'Y-m-d' }}{% endif %}'); if(f===null) return; let n=''; if(f.trim()!==''){const r=prompt('Nota opcional:','{{ c.nota_promesa|escapejs }}'); if(r===null) return; n=r;} const fm=document.getElementById('fprom-m-{{ c.id|unlocalize }}'); fm.fecha_promesa.value=f.trim(); fm.nota_promesa.value=n.trim(); fm.submit();"
+                      class="px-2.5 py-1.5 rounded-md bg-white text-amber-700 border border-amber-200 text-[11px] font-semibold">
+                Promesa
+              </button>
+              <form id="fprom-m-{{ c.id|unlocalize }}" method="post" action="{% url 'tablero:guardar_promesa_cuota' c.id %}" class="hidden">
+                {% csrf_token %}
+                <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                <input type="hidden" name="fecha_promesa" value="">
+                <input type="hidden" name="nota_promesa" value="">
+              </form>
+              <button type="button"
+                      data-cobrar-cuota="{{ c.id|unlocalize }}"
+                      data-cliente="{{ cliente.nombre_completo }}"
+                      data-detalle="#{{ c.prestamo.id_legacy|default:c.prestamo_id|unlocalize }} · {% if c.concepto == 'RECARGO' %}Recargo {{ c.numero }}{% else %}Cuota {{ c.numero }}{% endif %} · Vence {{ c.fecha_vencimiento|date:'d/m/Y' }}"
+                      data-moneda="{{ c.prestamo.moneda }}"
+                      data-saldo="{{ c.saldo|stringformat:'.2f' }}"
+                      class="px-3 py-1.5 rounded-md bg-verde text-white text-[11px] font-semibold shadow-sm">
+                Cobrar
+              </button>
+            </div>
+          </div>
+        </div>
+      {% empty %}
+        <p class="p-6 text-xs text-slate-400 text-center">No tiene cuotas activas pendientes.</p>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<!-- ========================================================================= -->
+<!-- CABECERA ESCRITORIO + PANELES DE COBRO Y AJUSTES                          -->
+<!-- ========================================================================= -->
+<div class="grid lg:grid-cols-12 gap-5 mb-6">
+  <div class="hidden lg:flex lg:col-span-4 bg-white border border-slate-200/80 rounded-xl p-5 flex-col justify-between shadow-sm">
+    <div>
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <span class="inline-block px-2 py-0.5 rounded bg-slate-100 text-[11px] font-semibold text-slate-600 num">{{ cliente.codigo_legacy|default:"Sin código" }}</span>
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-semibold
+          {% if conducta.nivel_semaforo == 'VERDE' %}bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-600/20
+          {% elif conducta.nivel_semaforo == 'AMBAR' %}bg-amber-50 text-amber-700 ring-1 ring-inset ring-amber-600/25
+          {% elif conducta.nivel_semaforo == 'ROJO' %}bg-rose-50 text-rose-700 ring-1 ring-inset ring-rose-600/25
+          {% else %}bg-slate-100 text-slate-600 ring-1 ring-inset ring-slate-500/15{% endif %}">
+          <span class="w-1.5 h-1.5 rounded-full
+            {% if conducta.nivel_semaforo == 'VERDE' %}bg-emerald-600
+            {% elif conducta.nivel_semaforo == 'AMBAR' %}bg-amber-500
+            {% elif conducta.nivel_semaforo == 'ROJO' %}bg-rose-600
+            {% else %}bg-slate-400{% endif %}"></span>
+          {{ conducta.etiqueta_semaforo }}
+        </span>
+      </div>
+      <h2 class="font-display font-bold text-2xl text-slate-900 mt-2 tracking-tight">{{ cliente.nombre_completo }}</h2>
+      <p class="text-[11px] text-slate-500 mt-1">{{ conducta.detalle_semaforo }}</p>
+
+      <dl class="mt-4 space-y-2 text-xs sm:text-sm">
+        <div class="flex justify-between gap-3"><dt class="text-slate-500">DNI</dt><dd class="font-medium text-slate-900 num">{{ cliente.dni|default:"—" }}</dd></div>
+        <div class="flex justify-between gap-3"><dt class="text-slate-500">Teléfono</dt><dd class="font-medium text-slate-900 num">{{ cliente.telefono|default:"—" }}</dd></div>
+        <div class="flex justify-between gap-3"><dt class="text-slate-500">Domicilio</dt><dd class="text-slate-700 text-right">{{ cliente.domicilio|default:"—" }}</dd></div>
+        <div class="flex justify-between gap-3">
+          <dt class="text-slate-500">Recomendado por</dt>
+          <dd class="text-right font-medium">
+            {% if conducta.recomendador %}
+              <a href="{% url 'tablero:ficha_cliente' conducta.recomendador.id %}" class="text-verde hover:underline">{{ conducta.recomendador.nombre_completo }}</a>
+            {% elif conducta.referencia_externa %}
+              <span class="text-slate-700">{{ conducta.referencia_externa }}</span>
+            {% else %}
+              <span class="text-slate-400">—</span>
+            {% endif %}
+          </dd>
+        </div>
+      </dl>
+
+      {% if conducta.miembros_circulo %}
+      <div class="mt-4 pt-3 border-t border-slate-100">
+        <p class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-2">Círculo de confianza ({{ conducta.miembros_circulo|length }})</p>
+        <div class="space-y-1.5">
+          {% for m in conducta.miembros_circulo %}
+            <div class="flex items-center justify-between gap-2 text-xs">
+              <div class="min-w-0 truncate">
+                <a href="{% url 'tablero:ficha_cliente' m.cliente.id %}" class="font-medium text-slate-800 hover:text-verde">{{ m.cliente.nombre_completo }}</a>
+                <span class="text-[10px] text-slate-400">· {{ m.vinculo }}</span>
+              </div>
+              <span class="shrink-0 px-1.5 py-0.5 rounded text-[10px] font-semibold num
+                {% if m.estado_riesgo == 'INCOBRABLE' or m.estado_riesgo == 'MORA_GRAVE' %}bg-rose-50 text-rose-700
+                {% elif m.estado_riesgo == 'ATRASO' %}bg-amber-50 text-amber-700
+                {% else %}bg-emerald-50 text-emerald-700{% endif %}">
+                {{ m.etiqueta_estado }}
+              </span>
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
+    </div>
+
+    <div class="grid grid-cols-2 gap-2.5 mt-5 pt-4 border-t border-slate-100">
+      <div class="bg-slate-50 border border-slate-200/60 rounded-lg p-3 text-center">
+        <p class="text-[11px] font-medium text-slate-500">Cuotas pendientes</p>
+        <p class="font-display font-bold text-2xl text-slate-900 mt-0.5 num">{{ cant_pendientes }}</p>
+      </div>
+      <div class="{% if cant_vencidas %}bg-rose-50/70 border-rose-200/70{% else %}bg-slate-50 border-slate-200/60{% endif %} border rounded-lg p-3 text-center">
+        <p class="text-[11px] font-medium {% if cant_vencidas %}text-rose-700{% else %}text-slate-500{% endif %}">Cuotas vencidas</p>
+        <p class="font-display font-bold text-2xl mt-0.5 num {% if cant_vencidas %}text-rose-600{% else %}text-emerald-600{% endif %}">{{ cant_vencidas }}</p>
+      </div>
+    </div>
+
+    <div class="flex gap-2 mt-4">
+      {% if cliente.telefono %}
+        <a href="tel:{{ cliente.telefono }}" class="flex-1 py-2 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-center text-xs font-semibold text-slate-700 transition">Llamar</a>
+      {% endif %}
+      {% if cliente.telefono_whatsapp %}
+        <a href="https://wa.me/{{ cliente.telefono_whatsapp }}" target="_blank"
+           class="flex-1 py-2 rounded-lg bg-verde hover:bg-verde-prof text-white text-center text-xs font-semibold shadow-sm transition">WhatsApp</a>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="lg:col-span-8 space-y-4">
+    <div class="hidden lg:grid sm:grid-cols-2 gap-4">
+      {% include "tablero/_tabla_indicador.html" with titulo="Indicador Cliente — Todos" ind=ind_todos %}
+      {% include "tablero/_tabla_indicador.html" with titulo="Indicador Cliente — Activos" ind=ind_activos %}
+    </div>
+
+    <!-- Panel Registrar Pago Flexible -->
+    {% if prestamos_activos %}
+    <div id="panel-cobro-flexible" class="bg-white border border-slate-200/80 rounded-xl p-5 shadow-sm">
+      <h3 class="text-xs font-semibold text-slate-800 mb-3.5 flex items-center gap-2">
+        <span class="w-2 h-2 rounded-full bg-verde"></span>
+        Registrar Pago (Total, Parcial o Capital)
+      </h3>
+      <form method="post" action="{% url 'tablero:registrar_pago_completo' %}" class="grid sm:grid-cols-6 gap-2.5 items-end">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+        <div>
+          <label class="block text-[11px] font-medium text-slate-600 mb-1">Préstamo</label>
+          <select name="prestamo_id" required class="w-full rounded-lg bg-white border border-slate-300 px-2.5 py-2 text-xs text-slate-900 focus:outline-none focus:border-verde focus:ring-2 focus:ring-verde/15">
+            {% for pa in prestamos_activos %}
+              <option value="{{ pa.id|unlocalize }}">
+                #{{ pa.id_legacy|default:pa.id|unlocalize }} ({{ pa.moneda }} · Saldo {{ pa.deuda_total|floatformat:2 }}){% if pa.estado == 'INCOBRABLE' %} [Incobrable]{% endif %}
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+        <div>
+          <label class="block text-[11px] font-medium text-slate-600 mb-1">Imputar a</label>
+          <select name="destino" class="w-full rounded-lg bg-white border border-slate-300 px-2.5 py-2 text-xs text-slate-900 focus:outline-none focus:border-verde focus:ring-2 focus:ring-verde/15">
+            <option value="FIFO">Automático (cuota más vieja)</option>
+            <option value="CAPITAL">Devolución de Capital (Solo interés)</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-[11px] font-medium text-slate-600 mb-1">Monto pagado</label>
+          <input type="number" step="0.01" min="0.01" name="monto" required placeholder="Importe..." inputmode="decimal"
+                 class="w-full rounded-lg bg-white border border-slate-300 px-2.5 py-2 text-xs text-slate-900 num focus:outline-none focus:border-verde focus:ring-2 focus:ring-verde/15">
+        </div>
+        <div>
+          <label class="block text-[11px] font-medium text-slate-600 mb-1">Medio</label>
+          <select name="medio_pago" class="w-full rounded-lg bg-white border border-slate-300 px-2.5 py-2 text-xs text-slate-900 focus:outline-none focus:border-verde focus:ring-2 focus:ring-verde/15">
+            {% for val, label in medios_pago %}
+              <option value="{{ val }}">{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div>
+          <label class="block text-[11px] font-medium text-slate-600 mb-1">Fecha pago</label>
+          <input type="date" name="fecha" value="{{ hoy|date:'Y-m-d' }}" required
+                 class="w-full rounded-lg bg-white border border-slate-300 px-2.5 py-2 text-xs text-slate-900 focus:outline-none focus:border-verde focus:ring-2 focus:ring-verde/15">
+        </div>
+        <div class="flex gap-2">
+          <input type="text" name="nota" placeholder="Nota / TC..." class="w-full rounded-lg bg-white border border-slate-300 px-2.5 py-2 text-xs text-slate-900 focus:outline-none focus:border-verde focus:ring-2 focus:ring-verde/15">
+          <button type="submit" class="px-4 py-2 rounded-lg bg-verde hover:bg-verde-prof text-xs font-semibold text-white shrink-0 shadow-sm transition">
+            Grabar
+          </button>
+        </div>
+      </form>
+    </div>
+
+    <!-- Panel Auditado de Quita / Descuento o Recargo por Mora (RF-09) -->
+    <details id="panel-ajuste" class="bg-white border border-slate-200/80 rounded-xl shadow-sm overflow-hidden">
+      <summary class="px-5 py-3 text-xs font-semibold text-slate-700 cursor-pointer hover:bg-slate-50 select-none flex items-center justify-between">
+        <span>Aplicar Quita / Descuento o Recargo por Mora (auditado)</span>
+        <span class="text-slate-400">▾</span>
+      </summary>
+      <div class="p-5 pt-2 border-t border-slate-100">
+        <form id="form-ajuste-prestamo" method="post" action="{% url 'tablero:ajustar_prestamo' prestamos_activos.0.id %}" class="grid sm:grid-cols-5 gap-2.5 items-end">
+          {% csrf_token %}
+          <div>
+            <label class="block text-[11px] font-medium text-slate-600 mb-1">Préstamo</label>
+            <select id="sel-prestamo-ajuste"
+                    onchange="document.getElementById('form-ajuste-prestamo').action = '/prestamos/' + String(this.value || '').replace(/\D/g, '') + '/ajuste/'"
+                    class="w-full rounded-lg bg-white border border-slate-300 px-2.5 py-2 text-xs text-slate-900 focus:outline-none focus:border-verde">
+              {% for pa in prestamos_activos %}
+                <option value="{{ pa.id|unlocalize }}">#{{ pa.id_legacy|default:pa.id|unlocalize }} ({{ pa.moneda }} {{ pa.deuda_total|floatformat:2 }})</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-medium text-slate-600 mb-1">Operación</label>
+            <select name="tipo_ajuste" id="sel-tipo-ajuste" class="w-full rounded-lg bg-white border border-slate-300 px-2.5 py-2 text-xs text-slate-900 focus:outline-none focus:border-verde">
+              {% for val, label in tipos_ajuste %}
+                <option value="{{ val }}">{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-medium text-slate-600 mb-1">Monto</label>
+            <input type="number" step="0.01" min="0.01" name="monto" id="inp-monto-ajuste" required placeholder="Importe..." inputmode="decimal"
+                   class="w-full rounded-lg bg-white border border-slate-300 px-2.5 py-2 text-xs text-slate-900 num focus:outline-none focus:border-verde">
+          </div>
+          <div>
+            <label class="block text-[11px] font-medium text-slate-600 mb-1">Fecha</label>
+            <input type="date" name="fecha" value="{{ hoy|date:'Y-m-d' }}" required
+                   class="w-full rounded-lg bg-white border border-slate-300 px-2.5 py-2 text-xs text-slate-900 num focus:outline-none focus:border-verde">
+          </div>
+          <div class="flex gap-2">
+            <input type="text" name="motivo" required placeholder="Motivo obligatorio..."
+                   class="w-full rounded-lg bg-white border border-slate-300 px-2.5 py-2 text-xs text-slate-900 focus:outline-none focus:border-verde">
+            <button type="submit" class="px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-xs font-semibold text-white shrink-0 transition">
+              Aplicar
+            </button>
+          </div>
+        </form>
+      </div>
+    </details>
+    {% endif %}
+  </div>
+</div>
+
+<!-- TABLA 1: RESUMEN DE PRÉSTAMOS DEL CLIENTE -->
+<section class="bg-white border border-slate-200/80 rounded-xl overflow-hidden mb-6 shadow-sm">
+  <div class="px-4 py-3 border-b border-slate-200/80 text-xs font-semibold text-slate-800">
+    Resumen de Préstamos ({{ prestamos|length }})
+  </div>
+  <div class="overflow-x-auto">
+    <table class="w-full text-xs whitespace-nowrap">
+      <thead class="bg-slate-50/90 text-slate-500 uppercase text-[10px] tracking-wider border-b border-slate-200">
+        <tr>
+          <th class="px-3 py-2.5 text-left font-semibold">ID</th>
+          <th class="px-3 py-2.5 text-left font-semibold">Tipo</th>
+          <th class="px-3 py-2.5 text-left font-semibold">Fecha Crédito</th>
+          <th class="px-3 py-2.5 text-right font-semibold">Importe Crédito</th>
+          <th class="px-3 py-2.5 text-left font-semibold">Modalidad</th>
+          <th class="px-3 py-2.5 text-right font-semibold">Tasa</th>
+          <th class="px-3 py-2.5 text-right font-semibold">Monto Pagado</th>
+          <th class="px-3 py-2.5 text-right font-semibold">Ganancia (Yo)</th>
+          <th class="px-3 py-2.5 text-right font-semibold">Deuda (El)</th>
+          <th class="px-3 py-2.5 text-center font-semibold">Estado</th>
+          <th class="px-3 py-2.5 text-right font-semibold">Acciones</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-100">
+        {% for p in prestamos %}
+          {% with gan=p.ganancia_realizada %}
+          <tr class="hover:bg-slate-50/80 transition-colors">
+            <td class="px-3 py-2.5 num font-semibold text-slate-500">
+              #{{ p.id_legacy|default:p.id|unlocalize }}
+              {% if p.prestamo_origen_id %}
+                <span class="block text-[10px] text-indigo-600 font-normal">← #{{ p.prestamo_origen.id_legacy|default:p.prestamo_origen_id|unlocalize }}</span>
+              {% endif %}
+            </td>
+            <td class="px-3 py-2.5 text-slate-600">{{ p.get_tipo_display }}</td>
+            <td class="px-3 py-2.5 text-slate-500 num">{{ p.fecha_otorgamiento|date:"d/m/Y" }}</td>
+            <td class="px-3 py-2.5 text-right num text-slate-700">{{ p.moneda }} {{ p.capital|floatformat:2|intcomma }}</td>
+            <td class="px-3 py-2.5 text-slate-500">{{ p.get_modalidad_display }}</td>
+            <td class="px-3 py-2.5 text-right num text-slate-500">{% widthratio p.tasa_periodo 1 100 %}%</td>
+            <td class="px-3 py-2.5 text-right num text-emerald-700 font-medium">{{ p.moneda }} {{ p.total_pagado|floatformat:2|intcomma }}</td>
+            <td class="px-3 py-2.5 text-right num font-semibold {% if gan > 0 %}text-emerald-700 bg-emerald-50/40{% elif gan < 0 %}text-rose-600 bg-rose-50/40{% else %}text-slate-500{% endif %}">
+              {{ p.moneda }} {{ gan|floatformat:2|intcomma }}
+            </td>
+            <td class="px-3 py-2.5 text-right num font-bold {% if p.deuda_total > 0 %}text-slate-900{% else %}text-slate-400{% endif %}">
+              {{ p.moneda }} {{ p.deuda_total|floatformat:2|intcomma }}
+            </td>
+            <td class="px-3 py-2.5 text-center">
+              <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold
+                {% if p.estado == 'ACTIVO' %}bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-600/20
+                {% elif p.estado == 'REFINANCIADO' %}bg-indigo-50 text-indigo-700 ring-1 ring-inset ring-indigo-600/20
+                {% elif p.estado == 'CANCELADO' %}bg-slate-100 text-slate-600 ring-1 ring-inset ring-slate-500/15
+                {% else %}bg-rose-50 text-rose-700 ring-1 ring-inset ring-rose-600/25{% endif %}">
+                {{ p.get_estado_display }}
+              </span>
+            </td>
+            <td class="px-3 py-2.5 text-right space-x-1">
+              {% if p.estado == 'ACTIVO' or p.estado == 'INCOBRABLE' %}
+                {% if p.deuda_total > 0 %}
+                  <a href="{% url 'tablero:renovar_prestamo' p.id %}"
+                     class="inline-block px-2.5 py-1 rounded-md bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold border border-slate-200 transition">
+                    Renovar
+                  </a>
+                  <button type="button"
+                          onclick="abrirAjustePrestamo('{{ p.id|unlocalize }}')"
+                          class="px-2.5 py-1 rounded-md bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold border border-slate-200 transition">
+                    Quita / Recargo
+                  </button>
+                {% endif %}
+              {% endif %}
+              {% if p.tipo == 'SOLO_INTERES' and p.estado == 'ACTIVO' %}
+                <form method="post" action="{% url 'tablero:nueva_cuota_interes' p.id %}" class="inline">
+                  {% csrf_token %}
+                  <button type="submit" class="px-2.5 py-1 rounded-md bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-[11px] font-semibold border border-emerald-200 transition">
+                    + Cuota Interés
+                  </button>
+                </form>
+              {% endif %}
+              {% if p.estado == 'ACTIVO' and p.deuda_total > 0 %}
+                <form method="post" action="{% url 'tablero:marcar_incobrable' p.id %}" class="inline"
+                      onsubmit="const m = prompt('Motivo obligatorio para pasar a INCOBRABLE (bloqueará el círculo):'); if(!m) return false; this.motivo.value = m;">
+                  {% csrf_token %}
+                  <input type="hidden" name="motivo" value="">
+                  <button type="submit" class="px-2.5 py-1 rounded-md bg-white hover:bg-rose-600 text-rose-600 hover:text-white text-[11px] font-semibold border border-rose-200 hover:border-rose-600 transition">
+                    Incobrable
+                  </button>
+                </form>
+              {% elif p.estado == 'INCOBRABLE' %}
+                <form method="post" action="{% url 'tablero:reactivar_prestamo' p.id %}" class="inline">
+                  {% csrf_token %}
+                  <button type="submit" class="px-2.5 py-1 rounded-md bg-amber-50 hover:bg-amber-100 text-amber-800 text-[11px] font-semibold border border-amber-200 transition">
+                    Reactivar
+                  </button>
+                </form>
+              {% endif %}
+              {% if p.estado == 'ACTIVO' and p.total_pagado == 0 %}
+                <form method="post" action="{% url 'tablero:anular_prestamo' p.id %}" class="inline"
+                      onsubmit="const m = prompt('Motivo de anulación del préstamo:'); if(!m) return false; this.motivo.value = m;">
+                  {% csrf_token %}
+                  <input type="hidden" name="motivo" value="">
+                  <button type="submit" class="px-2.5 py-1 rounded-md bg-white hover:bg-rose-600 text-rose-600 hover:text-white text-[11px] font-semibold border border-rose-200 hover:border-rose-600 transition">
+                    Anular
+                  </button>
+                </form>
+              {% endif %}
+            </td>
+          </tr>
+          {% endwith %}
+        {% empty %}
+          <tr><td colspan="11" class="px-4 py-8 text-center text-slate-400">Sin préstamos registrados.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- TABLA 2: DETALLE DE CUOTAS DEL CLIENTE (Plegada en móvil, abierta en PC) -->
+<details class="group bg-white border border-slate-200/80 rounded-xl overflow-hidden mb-6 shadow-sm" open>
+  <summary class="px-4 py-3 border-b border-slate-200/80 text-xs font-semibold text-slate-800 cursor-pointer flex items-center justify-between">
+    <span>Detalle de Cuotas ({{ cuotas_cliente|length }})</span>
+    <span class="text-slate-400 text-[11px]">Mostrar / Ocultar ▾</span>
+  </summary>
+  <div class="overflow-x-auto">
+    <table class="w-full text-xs whitespace-nowrap">
+      <thead class="bg-slate-50/90 text-slate-500 uppercase text-[10px] tracking-wider border-b border-slate-200">
+        <tr>
+          <th class="px-3 py-2.5 text-left font-semibold">ID Préstamo</th>
+          <th class="px-3 py-2.5 text-left font-semibold">Modalidad</th>
+          <th class="px-3 py-2.5 text-left font-semibold">Cuota</th>
+          <th class="px-3 py-2.5 text-left font-semibold">Vence</th>
+          <th class="px-3 py-2.5 text-right font-semibold">Importe</th>
+          <th class="px-3 py-2.5 text-right font-semibold">Pagado</th>
+          <th class="px-3 py-2.5 text-right font-semibold">Saldo</th>
+          <th class="px-3 py-2.5 text-left font-semibold">Moneda</th>
+          <th class="px-3 py-2.5 text-left font-semibold">Fecha Pago</th>
+          <th class="px-3 py-2.5 text-center font-semibold">Estado</th>
+          <th class="px-3 py-2.5 text-left font-semibold">Días</th>
+          <th class="px-3 py-2.5 text-right font-semibold">Cobro Rápido</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-100">
+        {% for c in cuotas_cliente %}
+          <tr class="hover:bg-slate-50/80 transition-colors">
+            <td class="px-3 py-2.5 num text-slate-400 font-medium">#{{ c.prestamo.id_legacy|default:c.prestamo_id|unlocalize }}</td>
+            <td class="px-3 py-2.5 text-slate-500">{{ c.prestamo.get_modalidad_display }}</td>
+            <td class="px-3 py-2.5 text-slate-700 num">
+              {% if c.concepto == 'RECARGO' %}Recargo {{ c.numero }}{% else %}Cuota {{ c.numero }}{% endif %}
+            </td>
+            <td class="px-3 py-2.5 text-slate-600 num">
+              {% if c.saldo > 0 and c.prestamo.estado == 'ACTIVO' or c.saldo > 0 and c.prestamo.estado == 'INCOBRABLE' %}
+                <button type="button"
+                        onclick="abrirModalVencimiento('{{ c.id|unlocalize }}', '#{{ c.prestamo.id_legacy|default:c.prestamo_id|unlocalize }} · Cuota {{ c.numero }}', '{{ c.fecha_vencimiento|date:'Y-m-d' }}', '{{ c.prestamo.fecha_otorgamiento|date:'Y-m-d' }}')"
+                        class="inline-flex items-center gap-1 hover:text-verde underline decoration-dotted underline-offset-2 transition"
+                        title="Cambiar fecha de vencimiento">
+                  <span>{{ c.fecha_vencimiento|date:"d/m/Y" }}</span>
+                  <span class="text-[10px] text-slate-400">✎</span>
+                </button>
+              {% else %}
+                {{ c.fecha_vencimiento|date:"d/m/Y" }}
+              {% endif %}
+              {% if c.fecha_promesa %}
+                <span class="block text-[10px] text-amber-700 font-semibold">Promesa: {{ c.fecha_promesa|date:"d/m/Y" }}</span>
+              {% endif %}
+            </td>
+            <td class="px-3 py-2.5 text-right num text-slate-700">{{ c.importe|floatformat:2|intcomma }}</td>
+            <td class="px-3 py-2.5 text-right num text-emerald-700 font-medium">{{ c.pagado|floatformat:2|intcomma }}</td>
+            <td class="px-3 py-2.5 text-right num font-semibold {% if c.estado == 'VENCIDO' or c.estado == 'PARCIAL_VENCIDO' %}text-rose-600{% elif c.saldo > 0 %}text-slate-900{% else %}text-slate-400{% endif %}">
+              {{ c.saldo|floatformat:2|intcomma }}
+            </td>
+            <td class="px-3 py-2.5 text-slate-500">{{ c.prestamo.moneda }}</td>
+            <td class="px-3 py-2.5 text-slate-500 num">{{ c.fecha_ultimo_pago|date:"d/m/Y"|default:"—" }}</td>
+            <td class="px-3 py-2.5 text-center">{% include "tablero/_badge_estado_cuota.html" with c=c %}</td>
+            <td class="px-3 py-2.5 text-xs {% if c.estado == 'VENCIDO' or c.estado == 'PARCIAL_VENCIDO' %}text-rose-600 font-medium{% else %}text-slate-500{% endif %}">
+              {{ c.leyenda_dias }}
+              {% if c.nota_promesa %}<span class="block text-[10px] text-amber-700 italic">{{ c.nota_promesa }}</span>{% endif %}
+            </td>
+            <td class="px-3 py-2.5 text-right space-x-1">
+              {% if c.saldo > 0 and c.prestamo.estado == 'ACTIVO' %}
+                <form method="post" action="{% url 'tablero:alternar_listo_cuota' c.id %}" class="inline">
+                  {% csrf_token %}
+                  <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                  <button type="submit"
+                          class="px-2 py-1 rounded-md text-[11px] font-semibold border transition
+                                 {% if c.listo_para_cobrar %}bg-emerald-600 text-white border-emerald-600{% else %}bg-white hover:bg-slate-50 text-slate-600 border-slate-200{% endif %}"
+                          title="Confirmó que ya tiene el efectivo listo">
+                    {% if c.listo_para_cobrar %}✓ Listo{% else %}Listo{% endif %}
+                  </button>
+                </form>
+                <button type="button"
+                        onclick="const f=prompt('Fecha prometida (AAAA-MM-DD, vacío para limpiar):','{% if c.fecha_promesa %}{{ c.fecha_promesa|date:'Y-m-d' }}{% else %}{{ hoy|date:'Y-m-d' }}{% endif %}'); if(f===null) return; let n=''; if(f.trim()!==''){const r=prompt('Nota opcional:','{{ c.nota_promesa|escapejs }}'); if(r===null) return; n=r;} const fm=document.getElementById('fprom-{{ c.id|unlocalize }}'); fm.fecha_promesa.value=f.trim(); fm.nota_promesa.value=n.trim(); fm.submit();"
+                        class="px-2 py-1 rounded-md bg-white hover:bg-amber-50 text-amber-700 border border-amber-200 text-[11px] font-semibold transition">
+                  Promesa
+                </button>
+                <form id="fprom-{{ c.id|unlocalize }}" method="post" action="{% url 'tablero:guardar_promesa_cuota' c.id %}" class="hidden">
+                  {% csrf_token %}
+                  <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                  <input type="hidden" name="fecha_promesa" value="">
+                  <input type="hidden" name="nota_promesa" value="">
+                </form>
+                <button type="button"
+                        data-cobrar-cuota="{{ c.id|unlocalize }}"
+                        data-cliente="{{ cliente.nombre_completo }}"
+                        data-detalle="#{{ c.prestamo.id_legacy|default:c.prestamo_id|unlocalize }} · {% if c.concepto == 'RECARGO' %}Recargo {{ c.numero }}{% else %}Cuota {{ c.numero }}{% endif %} · Vence {{ c.fecha_vencimiento|date:'d/m/Y' }}"
+                        data-moneda="{{ c.prestamo.moneda }}"
+                        data-saldo="{{ c.saldo|stringformat:'.2f' }}"
+                        class="px-2.5 py-1 rounded-md bg-verde hover:bg-verde-prof text-[11px] font-semibold text-white shadow-sm transition">
+                  Cobrar
+                </button>
+              {% else %}
+                <span class="text-slate-300">—</span>
+              {% endif %}
+            </td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="12" class="px-4 py-8 text-center text-slate-400">Sin cuotas registradas.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</details>
+
+{% if ajustes_cliente %}
+<!-- HISTORIAL DE QUITAS Y RECARGOS APLICADOS -->
+<section class="bg-white border border-slate-200/80 rounded-xl overflow-hidden mb-6 shadow-sm">
+  <div class="px-4 py-3 border-b border-slate-200/80 text-xs font-semibold text-slate-800">
+    Quitas y Recargos Auditados ({{ ajustes_cliente|length }})
+  </div>
+  <div class="overflow-x-auto">
+    <table class="w-full text-xs whitespace-nowrap">
+      <thead class="bg-slate-50/90 text-slate-500 uppercase text-[10px] tracking-wider border-b border-slate-200">
+        <tr>
+          <th class="px-3 py-2.5 text-left font-semibold">Fecha</th>
+          <th class="px-3 py-2.5 text-left font-semibold">Préstamo</th>
+          <th class="px-3 py-2.5 text-left font-semibold">Tipo</th>
+          <th class="px-3 py-2.5 text-right font-semibold">Monto</th>
+          <th class="px-3 py-2.5 text-left font-semibold">Motivo registrado</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-100">
+        {% for aj in ajustes_cliente %}
+          <tr>
+            <td class="px-3 py-2.5 num text-slate-600">{{ aj.fecha|date:"d/m/Y" }}</td>
+            <td class="px-3 py-2.5 num text-slate-500">#{{ aj.prestamo.id_legacy|default:aj.prestamo_id|unlocalize }}</td>
+            <td class="px-3 py-2.5">
+              <span class="px-2 py-0.5 rounded text-[11px] font-semibold {% if aj.tipo == 'QUITA' %}bg-amber-50 text-amber-800{% else %}bg-rose-50 text-rose-700{% endif %}">
+                {{ aj.get_tipo_display }}
+              </span>
+            </td>
+            <td class="px-3 py-2.5 text-right num font-semibold text-slate-900">{{ aj.prestamo.moneda }} {{ aj.monto|floatformat:2|intcomma }}</td>
+            <td class="px-3 py-2.5 text-slate-600">{{ aj.motivo }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+
+<!-- TABLA 3: ÚLTIMOS PAGOS Y COMPROBANTES DEL CLIENTE -->
+<section class="bg-white border border-slate-200/80 rounded-xl overflow-hidden shadow-sm">
+  <div class="px-4 py-3 border-b border-slate-200/80 text-xs font-semibold text-slate-800">
+    Últimos Pagos y Comprobantes ({{ pagos_cliente|length }})
+  </div>
+  <div class="overflow-x-auto">
+    <table class="w-full text-xs whitespace-nowrap">
+      <thead class="bg-slate-50/90 text-slate-500 uppercase text-[10px] tracking-wider border-b border-slate-200">
+        <tr>
+          <th class="px-3 py-2.5 text-left font-semibold">Recibo</th>
+          <th class="px-3 py-2.5 text-left font-semibold">Fecha</th>
+          <th class="px-3 py-2.5 text-left font-semibold">Préstamo</th>
+          <th class="px-3 py-2.5 text-left font-semibold">Concepto</th>
+          <th class="px-3 py-2.5 text-left font-semibold">Medio</th>
+          <th class="px-3 py-2.5 text-right font-semibold">Monto</th>
+          <th class="px-3 py-2.5 text-left font-semibold">Nota</th>
+          <th class="px-3 py-2.5 text-right font-semibold">Comprobante</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-100">
+        {% for pg in pagos_cliente %}
+          <tr class="hover:bg-slate-50/80 transition-colors">
+            <td class="px-3 py-2.5 num text-slate-400 font-medium">#{{ pg.id_legacy|default:pg.id|unlocalize }}</td>
+            <td class="px-3 py-2.5 num text-slate-600">{{ pg.fecha|date:"d/m/Y" }}</td>
+            <td class="px-3 py-2.5 num text-slate-500">#{{ pg.prestamo.id_legacy|default:pg.prestamo_id|unlocalize }}</td>
+            <td class="px-3 py-2.5 text-slate-600">
+              {% for imp in pg.imputaciones.all %}
+                {% if imp.cuota %}Cuota {{ imp.cuota.numero }}{% else %}Capital{% endif %}{% if not forloop.last %}, {% endif %}
+              {% endfor %}
+            </td>
+            <td class="px-3 py-2.5">
+              <span class="px-2 py-0.5 rounded bg-slate-100 text-[11px] font-medium text-slate-600">{{ pg.get_medio_pago_display }}</span>
+            </td>
+            <td class="px-3 py-2.5 text-right num font-semibold text-emerald-700">{{ pg.moneda }} {{ pg.monto|floatformat:2|intcomma }}</td>
+            <td class="px-3 py-2.5 text-slate-500">{{ pg.nota|default:"—" }}</td>
+            <td class="px-3 py-2.5 text-right">
+              <a href="{% url 'tablero:recibo_pago' pg.id %}"
+                 class="inline-block px-2.5 py-1 rounded-md bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold border border-slate-200 transition">
+                Recibo
+              </a>
+            </td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="8" class="px-4 py-8 text-center text-slate-400">Sin pagos activos registrados.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- MODAL RÁPIDO PARA REPROGRAMAR FECHA DE VENCIMIENTO DE CUOTA -->
+<dialog id="modal-vencimiento-cuota" class="rounded-xl bg-white border border-slate-200 shadow-xl p-0 w-full max-w-sm backdrop:bg-slate-900/40">
+  <form id="form-vencimiento-cuota" method="post" action="" class="p-5 space-y-4">
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+    <div class="flex items-start justify-between gap-3">
+      <div>
+        <p class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Reprogramar vencimiento</p>
+        <h3 id="titulo-modal-vencimiento" class="font-display font-bold text-base text-slate-900 mt-0.5 num">Cuota</h3>
+      </div>
+      <button type="button" onclick="document.getElementById('modal-vencimiento-cuota').close()"
+              class="text-slate-400 hover:text-slate-600 text-sm font-bold px-1.5 py-0.5">✕</button>
+    </div>
+
+    <div>
+      <label class="block text-xs font-semibold text-slate-700 mb-1.5">Nueva fecha de vencimiento</label>
+      <input type="date" id="inp-nueva-fecha-venc" name="fecha_vencimiento" required
+             class="w-full rounded-lg bg-white border border-slate-300 px-3 py-2.5 text-sm text-slate-900 num focus:outline-none focus:border-verde focus:ring-2 focus:ring-verde/15">
+    </div>
+
+    <div>
+      <label class="block text-xs font-semibold text-slate-700 mb-1.5">Motivo / nota <span class="font-normal text-slate-400">(opcional)</span></label>
+      <input type="text" id="inp-motivo-venc" name="motivo" maxlength="160" placeholder="Ej: Cobra días 4 y 15..."
+             class="w-full rounded-lg bg-white border border-slate-300 px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-verde focus:ring-2 focus:ring-verde/15">
+    </div>
+
+    <div class="flex justify-end gap-2 pt-1">
+      <button type="button" onclick="document.getElementById('modal-vencimiento-cuota').close()"
+              class="px-3.5 py-2 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold transition">
+        Cancelar
+      </button>
+      <button type="submit"
+              class="px-4 py-2 rounded-lg bg-verde hover:bg-verde-prof text-white text-xs font-semibold shadow-sm transition">
+        Guardar fecha
+      </button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+  function abrirModalVencimiento(cuotaId, etiqueta, fechaActual, fechaMin) {
+    const dlg = document.getElementById('modal-vencimiento-cuota');
+    const form = document.getElementById('form-vencimiento-cuota');
+    const titulo = document.getElementById('titulo-modal-vencimiento');
+    const inpFecha = document.getElementById('inp-nueva-fecha-venc');
+    const inpMotivo = document.getElementById('inp-motivo-venc');
+    const idLimpio = String(cuotaId || '').replace(/\D/g, '');
+    if (!dlg || !form || !inpFecha || !idLimpio) return;
+    form.action = '/cuotas/' + idLimpio + '/vencimiento/';
+    if (titulo) titulo.textContent = etiqueta;
+    inpFecha.value = fechaActual;
+    if (fechaMin) inpFecha.min = fechaMin;
+    if (inpMotivo) inpMotivo.value = '';
+    dlg.showModal();
+  }
+
+  function abrirAjustePrestamo(id) {
+    const det = document.getElementById('panel-ajuste');
+    const sel = document.getElementById('sel-prestamo-ajuste');
+    const form = document.getElementById('form-ajuste-prestamo');
+    const idLimpio = String(id || '').replace(/\D/g, '');
+    if (!det || !sel || !form || !idLimpio) return;
+    det.open = true;
+    sel.value = idLimpio;
+    form.action = '/prestamos/' + idLimpio + '/ajuste/';
+    det.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    const inp = document.getElementById('inp-monto-ajuste');
+    if (inp) setTimeout(() => inp.focus(), 200);
+  }
+</script>
+{% endblock %}

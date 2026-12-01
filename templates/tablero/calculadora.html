@@ -1,0 +1,149 @@
+{% extends "base.html" %}
+{% block title %}Nuevo préstamo · Impulso{% endblock %}
+{% block content %}
+<header class="mb-6 flex flex-wrap items-end justify-between gap-3">
+  <div>
+    <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Originación</p>
+    <h2 class="font-display font-bold text-2xl sm:text-3xl text-slate-900 tracking-tight mt-0.5">Simulador y Alta de Préstamo</h2>
+  </div>
+  <a href="{% url 'tablero:nuevo_cliente' %}" class="px-3.5 py-2 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-sm font-semibold shadow-sm transition">
+    + Nuevo cliente
+  </a>
+</header>
+
+<div class="grid lg:grid-cols-12 gap-6">
+  <form method="post" id="form-calculadora" class="lg:col-span-6 bg-white border border-slate-200/80 rounded-xl p-6 space-y-4 shadow-sm">
+    {% csrf_token %}
+
+    <div class="grid sm:grid-cols-2 gap-3.5">
+      <div>
+        <label class="block text-xs font-semibold text-slate-700 mb-1.5">Tipo de préstamo</label>
+        <select name="tipo"
+                hx-post="{% url 'tablero:simular_calculadora' %}" hx-trigger="change" hx-target="#panel-simulacion" hx-include="#form-calculadora"
+                class="w-full rounded-lg bg-white border border-slate-300 px-3 py-2.5 text-sm text-slate-900 focus:outline-none focus:border-verde focus:ring-2 focus:ring-verde/15">
+          {% for val, label in tipos %}
+            <option value="{{ val }}">{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div>
+        <label class="block text-xs font-semibold text-slate-700 mb-1.5">Prestador</label>
+        <select name="prestador_id" required class="w-full rounded-lg bg-white border border-slate-300 px-3 py-2.5 text-sm text-slate-900 focus:outline-none focus:border-verde focus:ring-2 focus:ring-verde/15">
+          {% for pr in prestadores %}
+            <option value="{{ pr.id|unlocalize }}" {% if prestador_filtro_id == pr.id %}selected{% endif %}>{{ pr.nombre }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+
+    <div>
+      <label class="block text-xs font-semibold text-slate-700 mb-1.5">Cliente</label>
+      <select name="cliente_id" required
+              hx-post="{% url 'tablero:simular_calculadora' %}" hx-trigger="change" hx-target="#panel-simulacion" hx-include="#form-calculadora"
+              class="w-full rounded-lg bg-white border border-slate-300 px-3 py-2.5 text-sm text-slate-900 focus:outline-none focus:border-verde focus:ring-2 focus:ring-verde/15">
+        <option value="">— Seleccionar cliente —</option>
+        {% for cli in clientes %}
+          <option value="{{ cli.id|unlocalize }}" {% if cliente_preseleccionado == cli.id|stringformat:"s" %}selected{% endif %}>
+            {{ cli.nombre_completo }} {% if cli.codigo_legacy %}({{ cli.codigo_legacy }}){% endif %}
+          </option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="grid sm:grid-cols-2 gap-3.5">
+      <div>
+        <label class="block text-xs font-semibold text-slate-700 mb-1.5">Importe de crédito</label>
+        <input type="number" step="0.01" min="1" name="capital" placeholder="Ej: 200000" required inputmode="decimal"
+               hx-post="{% url 'tablero:simular_calculadora' %}" hx-trigger="keyup changed delay:200ms, change" hx-target="#panel-simulacion" hx-include="#form-calculadora"
+               class="w-full rounded-lg bg-white border border-slate-300 px-3 py-2.5 text-sm text-slate-900 num focus:outline-none focus:border-verde focus:ring-2 focus:ring-verde/15">
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-700 mb-1.5">Moneda</label>
+        <select name="moneda"
+                hx-post="{% url 'tablero:simular_calculadora' %}" hx-trigger="change" hx-target="#panel-simulacion" hx-include="#form-calculadora"
+                class="w-full rounded-lg bg-white border border-slate-300 px-3 py-2.5 text-sm text-slate-900 focus:outline-none focus:border-verde focus:ring-2 focus:ring-verde/15">
+          {% for val, label in monedas %}
+            <option value="{{ val }}">{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+
+    <div class="grid sm:grid-cols-2 gap-3.5">
+      <div>
+        <label class="block text-xs font-semibold text-slate-700 mb-1.5">Modalidad</label>
+        <select name="modalidad" id="sel-modalidad"
+                onchange="document.getElementById('wrap-dias').classList.toggle('hidden', this.value !== 'X_DIAS')"
+                hx-post="{% url 'tablero:simular_calculadora' %}" hx-trigger="change" hx-target="#panel-simulacion" hx-include="#form-calculadora"
+                class="w-full rounded-lg bg-white border border-slate-300 px-3 py-2.5 text-sm text-slate-900 focus:outline-none focus:border-verde focus:ring-2 focus:ring-verde/15">
+          <option value="MENSUAL">Mensual</option>
+          <option value="QUINCENAL">Quincenal</option>
+          <option value="SEMANAL">Semanal</option>
+          <option value="DIARIO">Diario</option>
+          <option value="X_DIAS">Cada X días</option>
+        </select>
+      </div>
+      <div id="wrap-dias" class="hidden">
+        <label class="block text-xs font-semibold text-amber-700 mb-1.5">Cada cuántos días</label>
+        <input type="number" min="1" name="dias_periodo" value="15" inputmode="numeric"
+               hx-post="{% url 'tablero:simular_calculadora' %}" hx-trigger="keyup changed delay:200ms, change" hx-target="#panel-simulacion" hx-include="#form-calculadora"
+               class="w-full rounded-lg bg-white border border-amber-400 px-3 py-2.5 text-sm text-slate-900 num focus:outline-none focus:border-amber-500">
+      </div>
+    </div>
+
+    <div class="grid sm:grid-cols-2 gap-3.5">
+      <div>
+        <label class="block text-xs font-semibold text-slate-700 mb-1.5">Tasa (%)</label>
+        <input type="number" step="0.01" min="0" name="tasa_porcentaje" value="30" required inputmode="decimal"
+               hx-post="{% url 'tablero:simular_calculadora' %}" hx-trigger="keyup changed delay:200ms, change" hx-target="#panel-simulacion" hx-include="#form-calculadora"
+               class="w-full rounded-lg bg-white border border-slate-300 px-3 py-2.5 text-sm text-slate-900 num focus:outline-none focus:border-verde focus:ring-2 focus:ring-verde/15">
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-700 mb-1.5">N° Cuotas</label>
+        <input type="number" min="1" max="120" name="cantidad_cuotas" value="1" required inputmode="numeric"
+               hx-post="{% url 'tablero:simular_calculadora' %}" hx-trigger="keyup changed delay:200ms, change" hx-target="#panel-simulacion" hx-include="#form-calculadora"
+               class="w-full rounded-lg bg-white border border-slate-300 px-3 py-2.5 text-sm text-slate-900 num focus:outline-none focus:border-verde focus:ring-2 focus:ring-verde/15">
+      </div>
+    </div>
+
+    <div class="grid sm:grid-cols-2 gap-3.5">
+      <div>
+        <label class="block text-xs font-semibold text-slate-700 mb-1.5">Fecha crédito</label>
+        <input type="date" name="fecha_otorgamiento" value="{{ hoy|date:'Y-m-d' }}" required
+               hx-post="{% url 'tablero:simular_calculadora' %}" hx-trigger="change" hx-target="#panel-simulacion" hx-include="#form-calculadora"
+               class="w-full rounded-lg bg-white border border-slate-300 px-3 py-2.5 text-sm text-slate-900 num focus:outline-none focus:border-verde focus:ring-2 focus:ring-verde/15">
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-700 mb-1.5">Fecha 1° cuota <span class="font-normal text-slate-400">(opcional)</span></label>
+        <input type="date" name="fecha_primera_cuota"
+               hx-post="{% url 'tablero:simular_calculadora' %}" hx-trigger="change" hx-target="#panel-simulacion" hx-include="#form-calculadora"
+               class="w-full rounded-lg bg-white border border-slate-300 px-3 py-2.5 text-sm text-slate-900 num focus:outline-none focus:border-verde focus:ring-2 focus:ring-verde/15">
+        <p class="text-[11px] text-slate-400 mt-1">Vacío = automático según modalidad. Útil para calzar cobro de sueldo.</p>
+      </div>
+    </div>
+
+    <div>
+      <label class="block text-xs font-semibold text-slate-700 mb-1.5">Observaciones (opcional)</label>
+      <input type="text" name="observaciones" placeholder="Pagaré firmado, garantía, nota..."
+             class="w-full rounded-lg bg-white border border-slate-300 px-3 py-2.5 text-sm text-slate-900 focus:outline-none focus:border-verde focus:ring-2 focus:ring-verde/15">
+    </div>
+
+    <div class="flex gap-3 pt-2">
+      <button type="submit" class="flex-1 py-2.5 rounded-lg bg-verde hover:bg-verde-prof text-white text-sm font-semibold shadow-sm transition">
+        Grabar préstamo
+      </button>
+      <a href="{% url 'tablero:calculadora' %}" class="px-5 py-2.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-sm font-semibold text-center transition">
+        Limpiar
+      </a>
+    </div>
+  </form>
+
+  <div class="lg:col-span-6 bg-white border border-slate-200/80 rounded-xl p-6 shadow-sm">
+    <h3 class="font-display font-bold text-base text-slate-900 mb-4">Simulación en tiempo real</h3>
+    <div id="panel-simulacion">
+      {% include "tablero/_simulacion_calculadora.html" %}
+    </div>
+  </div>
+</div>
+{% endblock %}

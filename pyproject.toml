@@ -1,0 +1,42 @@
+[project]
+name = "prestamos-app"
+version = "0.1.0"
+description = "Sistema web multiusuario de gestión de préstamos y cobranzas"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "argon2-cffi>=23.1.0",
+    "dj-database-url>=2.3.0",
+    "django>=5.2,<5.3",
+    "gunicorn>=23.0.0",
+    "openpyxl>=3.1.5",
+    "psycopg[binary]>=3.2.4",
+    "python-dotenv>=1.2.4",
+    "waitress>=3.0.2",
+    "whitenoise>=6.12.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3.4",
+    "pytest-django>=4.9.0",
+    "ruff>=0.9.0",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "config.settings.dev"
+python_files = ["tests.py", "test_*.py", "*_tests.py"]
+pythonpath = ["."]
+addopts = "-ra -q"
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+exclude = [".venv", "migrations"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["E501"]

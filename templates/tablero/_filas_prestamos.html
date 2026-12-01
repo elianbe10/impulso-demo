@@ -1,0 +1,53 @@
+{% load humanize %}
+{% for p in prestamos %}
+  {% with gan=p.ganancia_realizada %}
+  <tr class="hover:bg-slate-50/80 transition-colors" data-row="prestamo">
+    <td class="px-3 py-2.5 num font-semibold text-slate-500">#{{ p.id_legacy|default:p.id|unlocalize }}</td>
+    <td class="px-3 py-2.5 font-semibold text-slate-900">
+      <a href="{% url 'tablero:ficha_cliente' p.cliente_id %}" class="hover:text-verde transition-colors">{{ p.cliente.nombre_completo }}</a>
+    </td>
+    <td class="px-3 py-2.5 text-slate-500 num">{{ p.fecha_otorgamiento|date:"d/m/Y" }}</td>
+    <td class="px-3 py-2.5 text-right num text-slate-700">{{ p.moneda }} {{ p.capital|floatformat:2|intcomma }}</td>
+    <td class="px-3 py-2.5 text-slate-500">{{ p.get_modalidad_display }}</td>
+    <td class="px-3 py-2.5 text-right num text-slate-500">{% widthratio p.tasa_periodo 1 100 %}%</td>
+    <td class="px-3 py-2.5 text-right num text-emerald-700 font-medium">{{ p.total_pagado|floatformat:2|intcomma }}</td>
+    <td class="px-3 py-2.5 text-right num font-semibold {% if gan > 0 %}text-emerald-700{% elif gan < 0 %}text-rose-600{% else %}text-slate-500{% endif %}">
+      {{ gan|floatformat:2|intcomma }}
+    </td>
+    <td class="px-3 py-2.5 text-right num font-bold {% if p.deuda_total > 0 %}text-slate-900{% else %}text-slate-400{% endif %}">
+      {{ p.deuda_total|floatformat:2|intcomma }}
+    </td>
+    <td class="px-3 py-2.5 text-center num text-slate-600">{{ p.cuotas_restantes }}</td>
+    <td class="px-3 py-2.5 text-center">
+      <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold
+        {% if p.estado == 'ACTIVO' %}bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-600/20
+        {% elif p.estado == 'REFINANCIADO' %}bg-indigo-50 text-indigo-700 ring-1 ring-inset ring-indigo-600/20
+        {% elif p.estado == 'INCOBRABLE' %}bg-rose-50 text-rose-700 ring-1 ring-inset ring-rose-600/25
+        {% else %}bg-slate-100 text-slate-600 ring-1 ring-inset ring-slate-500/15{% endif %}">
+        {{ p.get_estado_display }}
+      </span>
+    </td>
+    <td class="px-3 py-2.5 text-slate-500">{{ p.prestador.nombre }}</td>
+    <td class="px-3 py-2.5 text-slate-500">{{ p.get_tipo_display }}</td>
+  </tr>
+  {% endwith %}
+{% empty %}
+  {% if pagina.number == 1 %}
+    <tr><td colspan="13" class="px-4 py-10 text-center text-slate-400">No se encontraron préstamos.</td></tr>
+  {% endif %}
+{% endfor %}
+
+{% if pagina.has_next %}
+  <tr id="cargar-mas-prestamos">
+    <td colspan="13" class="px-4 py-3 text-center bg-slate-50/50">
+      <button type="button"
+              hx-get="{% url 'tablero:prestamos' %}?pagina={{ pagina.next_page_number|unlocalize }}&q={{ filtros.q|urlencode }}&estado={{ filtros.estado }}&moneda={{ filtros.moneda }}"
+              hx-trigger="click, revealed once delay:150ms"
+              hx-target="#cargar-mas-prestamos"
+              hx-swap="outerHTML"
+              class="text-xs text-verde hover:text-verde-prof font-semibold">
+        Cargar siguientes
+      </button>
+    </td>
+  </tr>
+{% endif %}

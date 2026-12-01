@@ -1,0 +1,382 @@
+{% extends "base.html" %}
+{% load humanize %}
+{% block title %}Cobranza de Hoy · Impulso{% endblock %}
+{% block content %}
+<header class="mb-5 flex flex-wrap items-end justify-between gap-3">
+  <div>
+    <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Hoja de ruta diaria</p>
+    <h2 class="font-display font-bold text-2xl sm:text-3xl text-slate-900 tracking-tight mt-0.5">Cobranza de Hoy</h2>
+    <p class="text-xs text-slate-500 mt-0.5 num">{{ hoy|date:"d/m/Y" }}</p>
+  </div>
+  <div class="flex flex-wrap gap-2">
+    <a href="{% url 'tablero:resumen' %}" class="px-3.5 py-2 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-semibold shadow-sm transition">
+      Ver Resumen e Indicadores →
+    </a>
+    <a href="{% url 'tablero:calculadora' %}" class="hidden sm:inline-flex px-4 py-2 rounded-lg bg-verde hover:bg-verde-prof text-white text-xs sm:text-sm font-semibold shadow-sm transition">
+      + Nuevo préstamo
+    </a>
+  </div>
+</header>
+
+<!-- BARRA DE ARQUEO VIVO DEL DÍA ("Qué cobré hoy" por Efectivo vs Transferencia) -->
+<section class="mb-5 bg-white border border-slate-200/80 rounded-xl p-4 shadow-sm flex flex-wrap items-center justify-between gap-4">
+  <div class="flex items-center gap-3">
+    <span class="w-2.5 h-2.5 rounded-full {% if arqueo_hoy.cantidad_pagos %}bg-emerald-500{% else %}bg-slate-300{% endif %} shrink-0"></span>
+    <div>
+      <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Cobrado hoy ({{ arqueo_hoy.cantidad_pagos }} cobro{{ arqueo_hoy.cantidad_pagos|pluralize }})</p>
+      <div class="flex flex-wrap items-baseline gap-x-4 gap-y-1 mt-0.5 num">
+        <span class="font-display font-bold text-lg sm:text-xl text-emerald-700">
+          ARS {{ arqueo_hoy.total_ars|floatformat:0|intcomma }}
+        </span>
+        {% if arqueo_hoy.total_usd > 0 %}
+          <span class="font-display font-bold text-lg sm:text-xl text-emerald-700">
+            · USD {{ arqueo_hoy.total_usd|floatformat:2|intcomma }}
+          </span>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="flex flex-wrap items-center gap-3 text-xs num text-slate-600">
+    <span class="px-2.5 py-1 rounded-md bg-slate-50 border border-slate-200/80">
+      Efectivo: <strong class="text-slate-900">ARS {{ arqueo_hoy.efectivo_ars|floatformat:0|intcomma }}</strong>{% if arqueo_hoy.efectivo_usd > 0 %} · <strong class="text-slate-900">USD {{ arqueo_hoy.efectivo_usd|floatformat:2|intcomma }}</strong>{% endif %}
+    </span>
+    <span class="px-2.5 py-1 rounded-md bg-slate-50 border border-slate-200/80">
+      Transferencia: <strong class="text-slate-900">ARS {{ arqueo_hoy.transferencia_ars|floatformat:0|intcomma }}</strong>{% if arqueo_hoy.transferencia_usd > 0 %} · <strong class="text-slate-900">USD {{ arqueo_hoy.transferencia_usd|floatformat:2|intcomma }}</strong>{% endif %}
+    </span>
+    <a href="#bloque-cobros-hoy" onclick="activarTabCalle('hoy')" class="text-verde hover:text-verde-prof font-semibold">
+      Ver detalle / Anular ↓
+    </a>
+  </div>
+</section>
+
+<!-- MODO CALLE MÓVIL (< lg): Pestañas táctiles inmediatas sin scrollear pantallas largas -->
+<div class="lg:hidden mb-4 flex items-center gap-1.5 overflow-x-auto pb-1">
+  {% if listos_cobrar %}
+  <button type="button" data-tab-btn="listos" onclick="activarTabCalle('listos')"
+          class="px-3 py-2 rounded-lg text-xs font-semibold shrink-0 border transition">
+    ✓ Listos ({{ listos_cobrar|length }})
+  </button>
+  {% endif %}
+  <button type="button" data-tab-btn="vence_hoy" onclick="activarTabCalle('vence_hoy')"
+          class="px-3 py-2 rounded-lg text-xs font-semibold shrink-0 border transition">
+    Vencen hoy ({{ vencen_hoy|length }})
+  </button>
+  <button type="button" data-tab-btn="vencidas" onclick="activarTabCalle('vencidas')"
+          class="px-3 py-2 rounded-lg text-xs font-semibold shrink-0 border transition">
+    Vencidas ({{ vencidas|length }})
+  </button>
+  <button type="button" data-tab-btn="semana" onclick="activarTabCalle('semana')"
+          class="px-3 py-2 rounded-lg text-xs font-semibold shrink-0 border transition">
+    Semana ({{ esta_semana|length }})
+  </button>
+  <button type="button" data-tab-btn="mes" onclick="activarTabCalle('mes')"
+          class="px-3 py-2 rounded-lg text-xs font-semibold shrink-0 border transition">
+    Mes ({{ del_mes|length }})
+  </button>
+  <button type="button" data-tab-btn="hoy" onclick="activarTabCalle('hoy')"
+          class="px-3 py-2 rounded-lg text-xs font-semibold shrink-0 border transition">
+    Cobrados hoy ({{ cobros_hoy|length }})
+  </button>
+</div>
+
+<!-- BLOQUE PRIORITARIO: CONFIRMARON EFECTIVO LISTO -->
+{% if listos_cobrar %}
+<section data-tab-panel="listos" class="mb-5 bg-emerald-50/60 border border-emerald-200 rounded-xl overflow-hidden shadow-sm">
+  <div class="px-4 py-2.5 bg-emerald-100/60 border-b border-emerald-200 flex items-center justify-between">
+    <h3 class="text-xs font-semibold text-emerald-900 flex items-center gap-2">
+      <span class="w-2 h-2 rounded-full bg-emerald-600"></span>
+      Confirmaron efectivo listo ({{ listos_cobrar|length }})
+    </h3>
+    <a href="{% url 'tablero:calendario' %}" class="text-[11px] font-semibold text-emerald-800 hover:underline">Abrir calendario →</a>
+  </div>
+  <div class="divide-y divide-emerald-200/60 bg-white">
+    {% for c in listos_cobrar %}
+      <div class="px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div>
+          <a href="{% url 'tablero:ficha_cliente' c.prestamo.cliente_id %}" class="font-semibold text-slate-900 hover:text-verde">{{ c.prestamo.cliente.nombre_completo }}</a>
+          <span class="text-slate-500 num ml-1.5">#{{ c.prestamo.id_legacy|default:c.prestamo_id|unlocalize }} · Cuota {{ c.numero }}</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="font-bold text-slate-900 num">{{ c.prestamo.moneda }} {{ c.saldo|floatformat:2|intcomma }}</span>
+          <button type="button"
+                  data-cobrar-cuota="{{ c.id|unlocalize }}"
+                  data-cliente="{{ c.prestamo.cliente.nombre_completo }}"
+                  data-detalle="#{{ c.prestamo.id_legacy|default:c.prestamo_id|unlocalize }} · Cuota {{ c.numero }} · Vence {{ c.fecha_vencimiento|date:'d/m/Y' }}"
+                  data-moneda="{{ c.prestamo.moneda }}"
+                  data-saldo="{{ c.saldo|stringformat:'.2f' }}"
+                  class="px-3 py-1.5 rounded-md bg-verde hover:bg-verde-prof text-white text-xs font-semibold shadow-sm transition">
+            Cobrar
+          </button>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+<!-- LAS 3 COLUMNAS DE AGENDA ACTIVA: 1) VENCEN HOY · 2) VENCEN ESTA SEMANA · 3) VENCEN EN MES -->
+<div class="grid lg:grid-cols-3 gap-5 mb-5">
+  <!-- 1. VENCEN HOY (Foco prioritario del día) -->
+  <section data-tab-panel="vence_hoy" class="bg-white border {% if vencen_hoy %}border-orange-300 ring-1 ring-orange-500/15{% else %}border-slate-200/80{% endif %} rounded-xl overflow-hidden shadow-sm">
+    <div class="{% if vencen_hoy %}bg-orange-50/80 border-orange-200/80{% else %}bg-slate-50/70 border-slate-200/80{% endif %} px-4 py-3 border-b">
+      <div class="flex items-center justify-between gap-2">
+        <h3 class="text-xs font-semibold text-slate-900 flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full {% if vencen_hoy %}bg-coral{% else %}bg-slate-300{% endif %}"></span>
+          Vencen Hoy ({{ vencen_hoy|length }})
+        </h3>
+        <span class="text-[10px] font-semibold uppercase tracking-wider {% if vencen_hoy %}text-orange-900 font-bold{% else %}text-slate-400{% endif %} num">
+          {{ hoy|date:"d/m" }}
+        </span>
+      </div>
+      <p class="text-[11px] {% if vencen_hoy %}text-orange-950 font-semibold{% else %}text-slate-500 font-medium{% endif %} mt-0.5 num">
+        ARS {{ totales_vencen_hoy.ARS|floatformat:0|intcomma }} · USD {{ totales_vencen_hoy.USD|floatformat:2|intcomma }}
+      </p>
+    </div>
+    <div class="divide-y divide-slate-100 lg:max-h-[420px] overflow-y-auto">
+      {% for c in vencen_hoy %}
+        <div class="p-3.5 hover:bg-slate-50/70 flex items-center justify-between gap-2 text-xs transition-colors">
+          <div class="min-w-0">
+            <a href="{% url 'tablero:ficha_cliente' c.prestamo.cliente_id %}" class="font-semibold text-slate-900 hover:text-verde truncate block">
+              {{ c.prestamo.cliente.nombre_completo }}
+            </a>
+            <p class="text-[11px] text-orange-700 font-semibold mt-0.5 num">
+              #{{ c.prestamo.id_legacy|default:c.prestamo_id|unlocalize }} · Cuota {{ c.numero }} · Vence hoy
+            </p>
+          </div>
+          <div class="text-right shrink-0">
+            <p class="font-bold text-slate-900 num">{{ c.prestamo.moneda }} {{ c.saldo|floatformat:0|intcomma }}</p>
+            <button type="button"
+                    data-cobrar-cuota="{{ c.id|unlocalize }}"
+                    data-cliente="{{ c.prestamo.cliente.nombre_completo }}"
+                    data-detalle="#{{ c.prestamo.id_legacy|default:c.prestamo_id|unlocalize }} · Cuota {{ c.numero }} · Vence hoy"
+                    data-moneda="{{ c.prestamo.moneda }}"
+                    data-saldo="{{ c.saldo|stringformat:'.2f' }}"
+                    class="mt-1 px-2.5 py-1 rounded-md bg-verde hover:bg-verde-prof text-[11px] font-semibold text-white shadow-sm transition">
+              Cobrar
+            </button>
+          </div>
+        </div>
+      {% empty %}
+        <p class="p-8 text-xs text-slate-400 text-center">No hay cuotas con vencimiento hoy.</p>
+      {% endfor %}
+    </div>
+  </section>
+
+  <!-- 2. CUOTAS QUE VENCEN ESTA SEMANA (Próximos 7 días) -->
+  <section data-tab-panel="semana" class="bg-white border border-slate-200/80 rounded-xl overflow-hidden shadow-sm">
+    <div class="bg-slate-50/70 px-4 py-3 border-b border-slate-200/80">
+      <h3 class="text-xs font-semibold text-slate-900 flex items-center gap-2">
+        <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+        Vencen Esta Semana ({{ esta_semana|length }})
+      </h3>
+      <p class="text-[11px] text-slate-500 mt-0.5 num font-medium">
+        ARS {{ totales_semana.ARS|floatformat:0|intcomma }} · USD {{ totales_semana.USD|floatformat:2|intcomma }}
+      </p>
+    </div>
+    <div class="divide-y divide-slate-100 lg:max-h-[420px] overflow-y-auto">
+      {% for c in esta_semana %}
+        <div class="p-3.5 hover:bg-slate-50/70 flex items-center justify-between gap-2 text-xs transition-colors">
+          <div class="min-w-0">
+            <a href="{% url 'tablero:ficha_cliente' c.prestamo.cliente_id %}" class="font-semibold text-slate-900 hover:text-verde truncate block">
+              {{ c.prestamo.cliente.nombre_completo }}
+            </a>
+            <p class="text-[11px] text-slate-500 mt-0.5 num">
+              #{{ c.prestamo.id_legacy|default:c.prestamo_id|unlocalize }} · Cuota {{ c.numero }} · {{ c.fecha_vencimiento|date:"d/m/Y" }} ({{ c.leyenda_dias }})
+            </p>
+          </div>
+          <div class="text-right shrink-0">
+            <p class="font-bold text-slate-900 num">{{ c.prestamo.moneda }} {{ c.saldo|floatformat:0|intcomma }}</p>
+            <button type="button"
+                    data-cobrar-cuota="{{ c.id|unlocalize }}"
+                    data-cliente="{{ c.prestamo.cliente.nombre_completo }}"
+                    data-detalle="#{{ c.prestamo.id_legacy|default:c.prestamo_id|unlocalize }} · Cuota {{ c.numero }} · Vence {{ c.fecha_vencimiento|date:'d/m/Y' }}"
+                    data-moneda="{{ c.prestamo.moneda }}"
+                    data-saldo="{{ c.saldo|stringformat:'.2f' }}"
+                    class="mt-1 px-2.5 py-1 rounded-md bg-verde hover:bg-verde-prof text-[11px] font-semibold text-white shadow-sm transition">
+              Cobrar
+            </button>
+          </div>
+        </div>
+      {% empty %}
+        <p class="p-8 text-xs text-slate-400 text-center">No hay más vencimientos en los próximos 7 días.</p>
+      {% endfor %}
+    </div>
+  </section>
+
+  <!-- 3. CUOTAS QUE VENCEN EN [SELECTOR DE MES] -->
+  <section data-tab-panel="mes" class="bg-white border border-slate-200/80 rounded-xl overflow-hidden shadow-sm">
+    <div class="bg-slate-50/70 px-4 py-2.5 border-b border-slate-200/80">
+      <form method="get" class="flex items-center justify-between gap-2">
+        <h3 class="text-xs font-semibold text-slate-900 flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-verde"></span>
+          Vencen en:
+        </h3>
+        <select name="mes" onchange="this.form.submit()"
+                class="rounded-md bg-white border border-slate-200 text-slate-800 font-semibold text-xs px-2.5 py-1 focus:outline-none focus:border-verde">
+          {% for clave, etiq in meses_disponibles %}
+            <option value="{{ clave }}" {% if clave == clave_mes_sel %}selected{% endif %}>{{ etiq }}</option>
+          {% endfor %}
+        </select>
+      </form>
+      <p class="text-[11px] text-slate-500 mt-1 num font-medium">
+        ARS {{ totales_mes.ARS|floatformat:0|intcomma }} · USD {{ totales_mes.USD|floatformat:2|intcomma }}
+      </p>
+    </div>
+    <div class="divide-y divide-slate-100 lg:max-h-[420px] overflow-y-auto">
+      {% for c in del_mes %}
+        <div class="p-3.5 hover:bg-slate-50/70 flex items-center justify-between gap-2 text-xs transition-colors">
+          <div class="min-w-0">
+            <a href="{% url 'tablero:ficha_cliente' c.prestamo.cliente_id %}" class="font-semibold text-slate-900 hover:text-verde truncate block">
+              {{ c.prestamo.cliente.nombre_completo }}
+            </a>
+            <p class="text-[11px] text-slate-500 mt-0.5 num">
+              #{{ c.prestamo.id_legacy|default:c.prestamo_id|unlocalize }} · Cuota {{ c.numero }} · {{ c.fecha_vencimiento|date:"d/m/Y" }}
+            </p>
+          </div>
+          <div class="text-right shrink-0">
+            <p class="font-bold text-slate-900 num">{{ c.prestamo.moneda }} {{ c.saldo|floatformat:0|intcomma }}</p>
+            <div class="mt-1 flex items-center justify-end gap-2">
+              <a href="{% url 'tablero:ficha_cliente' c.prestamo.cliente_id %}" class="text-[11px] text-slate-500 hover:text-slate-800 font-medium">Ficha</a>
+              <button type="button"
+                      data-cobrar-cuota="{{ c.id|unlocalize }}"
+                      data-cliente="{{ c.prestamo.cliente.nombre_completo }}"
+                      data-detalle="#{{ c.prestamo.id_legacy|default:c.prestamo_id|unlocalize }} · Cuota {{ c.numero }} · Vence {{ c.fecha_vencimiento|date:'d/m/Y' }}"
+                      data-moneda="{{ c.prestamo.moneda }}"
+                      data-saldo="{{ c.saldo|stringformat:'.2f' }}"
+                      class="px-2.5 py-1 rounded-md bg-verde hover:bg-verde-prof text-[11px] font-semibold text-white shadow-sm transition">
+                Cobrar
+              </button>
+            </div>
+          </div>
+        </div>
+      {% empty %}
+        <p class="p-8 text-xs text-slate-400 text-center">Sin cuotas pendientes en {{ etiqueta_mes_sel }}.</p>
+      {% endfor %}
+    </div>
+  </section>
+</div>
+
+<!-- MÓDULO ANCHO COMPLETO: CUOTAS VENCIDAS (Mismo ancho que Cobros registrados hoy) -->
+<section data-tab-panel="vencidas" class="mb-5 bg-white border {% if vencidas %}border-rose-200{% else %}border-slate-200/80{% endif %} rounded-xl overflow-hidden shadow-sm">
+  <div class="{% if vencidas %}bg-rose-50/60 border-rose-100{% else %}bg-slate-50/70 border-slate-200/80{% endif %} px-4 py-3 border-b flex flex-wrap items-center justify-between gap-2">
+    <h3 class="text-xs font-semibold text-slate-900 flex items-center gap-2">
+      <span class="w-2 h-2 rounded-full {% if vencidas %}bg-rose-500{% else %}bg-emerald-500{% endif %}"></span>
+      Cuotas Vencidas ({{ vencidas|length }})
+    </h3>
+    <p class="text-xs {% if vencidas %}text-rose-700{% else %}text-slate-500{% endif %} num font-semibold">
+      ARS {{ totales_vencidas.ARS|floatformat:0|intcomma }} · USD {{ totales_vencidas.USD|floatformat:2|intcomma }}
+    </p>
+  </div>
+  {% if vencidas %}
+    <div class="divide-y divide-slate-100 lg:max-h-[380px] overflow-y-auto">
+      {% for c in vencidas %}
+        <div id="inicio-venc-{{ c.id|unlocalize }}" class="px-4 py-3 hover:bg-slate-50/70 flex flex-wrap items-center justify-between gap-3 text-xs transition-colors">
+          <div class="min-w-0">
+            <a href="{% url 'tablero:ficha_cliente' c.prestamo.cliente_id %}" class="font-semibold text-slate-900 hover:text-verde">
+              {{ c.prestamo.cliente.nombre_completo }}
+            </a>
+            <span class="text-rose-600 ml-1.5 num">
+              #{{ c.prestamo.id_legacy|default:c.prestamo_id|unlocalize }} · Cuota {{ c.numero }} · {{ c.fecha_vencimiento|date:"d/m/Y" }} ({{ c.leyenda_dias }})
+            </span>
+          </div>
+          <div class="flex items-center gap-2.5 shrink-0">
+            <span class="font-bold text-slate-900 num">{{ c.prestamo.moneda }} {{ c.saldo|floatformat:0|intcomma }}</span>
+            <a href="{% url 'tablero:ficha_cliente' c.prestamo.cliente_id %}"
+               class="px-2.5 py-1 rounded-md bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold border border-slate-200 transition">
+              Ver cuenta
+            </a>
+            <button type="button"
+                    data-cobrar-cuota="{{ c.id|unlocalize }}"
+                    data-cliente="{{ c.prestamo.cliente.nombre_completo }}"
+                    data-detalle="#{{ c.prestamo.id_legacy|default:c.prestamo_id|unlocalize }} · Cuota {{ c.numero }} · Vence {{ c.fecha_vencimiento|date:'d/m/Y' }} ({{ c.leyenda_dias }})"
+                    data-moneda="{{ c.prestamo.moneda }}"
+                    data-saldo="{{ c.saldo|stringformat:'.2f' }}"
+                    class="px-3 py-1 rounded-md bg-verde hover:bg-verde-prof text-[11px] font-semibold text-white shadow-sm transition">
+              Cobrar
+            </button>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <p class="p-6 text-xs text-slate-400 text-center">Sin cuotas vencidas al día de hoy.</p>
+  {% endif %}
+</section>
+
+<!-- CIERRE / CONTROL RÁPIDO DEL DÍA: COBROS REGISTRADOS HOY (Recibo y Anulación rápida en 1 clic) -->
+<section id="bloque-cobros-hoy" data-tab-panel="hoy" class="bg-white border border-slate-200/80 rounded-xl overflow-hidden shadow-sm">
+  <div class="px-4 py-3 bg-slate-50/70 border-b border-slate-200/80 flex items-center justify-between gap-2">
+    <h3 class="text-xs font-semibold text-slate-900">
+      Cobros registrados hoy ({{ cobros_hoy|length }})
+    </h3>
+    <a href="{% url 'tablero:pagos' %}" class="text-[11px] font-semibold text-verde hover:text-verde-prof">
+      Ir a historial completo →
+    </a>
+  </div>
+  {% if cobros_hoy %}
+    <div class="divide-y divide-slate-100">
+      {% for pg in cobros_hoy %}
+        <div class="px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs hover:bg-slate-50/70 transition-colors">
+          <div class="min-w-0">
+            <a href="{% url 'tablero:ficha_cliente' pg.prestamo.cliente_id %}" class="font-semibold text-slate-900 hover:text-verde">
+              {{ pg.prestamo.cliente.nombre_completo }}
+            </a>
+            <span class="text-slate-500 num ml-1.5">
+              #{{ pg.prestamo.id_legacy|default:pg.prestamo_id|unlocalize }} ·
+              {% for imp in pg.imputaciones.all %}
+                {% if imp.cuota %}Cuota {{ imp.cuota.numero }}{% else %}Capital{% endif %}{% if not forloop.last %}, {% endif %}
+              {% endfor %}
+            </span>
+            <span class="ml-1.5 px-2 py-0.5 rounded bg-slate-100 text-[10px] font-medium text-slate-600">{{ pg.get_medio_pago_display }}</span>
+            {% if pg.nota %}<span class="text-slate-400 ml-1">· {{ pg.nota }}</span>{% endif %}
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <span class="font-bold text-emerald-700 num">{{ pg.moneda }} {{ pg.monto|floatformat:2|intcomma }}</span>
+            <a href="{% url 'tablero:recibo_pago' pg.id %}"
+               class="px-2.5 py-1 rounded-md bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold border border-slate-200 transition">
+              Recibo
+            </a>
+            {% if user.es_admin or pg.dentro_ventana_operador %}
+              <form method="post" action="{% url 'tablero:anular_pago' pg.id %}" class="inline"
+                    onsubmit="const m = prompt('Indicá el motivo obligatorio para anular este cobro:'); if(!m) return false; this.motivo.value = m;">
+                {% csrf_token %}
+                <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                <input type="hidden" name="motivo" value="">
+                <button type="submit" class="px-2.5 py-1 rounded-md bg-white hover:bg-rose-600 text-rose-600 hover:text-white text-[11px] font-semibold border border-rose-200 hover:border-rose-600 transition">
+                  Anular
+                </button>
+              </form>
+            {% endif %}
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <p class="p-6 text-xs text-slate-400 text-center">Todavía no registraste cobros en el día de hoy.</p>
+  {% endif %}
+</section>
+
+<script>
+  function activarTabCalle(tab) {
+    if (window.innerWidth >= 1024) return;
+    document.querySelectorAll('[data-tab-panel]').forEach(el => {
+      el.classList.toggle('hidden', el.getAttribute('data-tab-panel') !== tab);
+    });
+    document.querySelectorAll('[data-tab-btn]').forEach(btn => {
+      const activo = btn.getAttribute('data-tab-btn') === tab;
+      btn.className = activo
+        ? 'px-3 py-2 rounded-lg text-xs font-semibold shrink-0 border transition bg-slate-900 text-white border-slate-900 shadow-sm'
+        : 'px-3 py-2 rounded-lg text-xs font-semibold shrink-0 border transition bg-white text-slate-600 border-slate-200';
+    });
+  }
+  window.addEventListener('resize', () => {
+    if (window.innerWidth >= 1024) {
+      document.querySelectorAll('[data-tab-panel]').forEach(el => el.classList.remove('hidden'));
+    } else {
+      activarTabCalle('{{ tab_inicial }}');
+    }
+  });
+  activarTabCalle('{{ tab_inicial }}');
+</script>
+{% endblock %}

@@ -1,0 +1,34 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  quality-and-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout código
+        uses: actions/checkout@v4
+
+      - name: Instalar uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Instalar Python 3.13
+        run: uv python install 3.13
+
+      - name: Sincronizar dependencias
+        run: uv sync --frozen
+
+      - name: Verificar estilo y lint (Ruff)
+        run: uv run ruff check .
+
+      - name: Chequear sistema Django
+        run: uv run python manage.py check
+
+      - name: Ejecutar suite de tests (pytest)
+        run: uv run pytest

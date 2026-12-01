@@ -1,0 +1,39 @@
+# Entornos y caché de Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+.ruff_cache/
+
+# Variables de entorno y secretos (NUNCA versionar)
+.env
+.env.*
+!.env.example
+
+# Bases de datos locales, backups y datos reales (NUNCA subir al repo)
+*.sqlite3
+*.sqlite3-journal
+*.sqlite3-wal
+*.sqlite3-shm
+*.xlsm
+*.xlsx
+*.xls
+*.csv
+*.sql
+*.dump
+*.bak
+backups/
+datos_reales/
+logs/
+
+# Archivos estáticos compilados y media
+staticfiles/
+media/
+
+# IDE / OS
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store

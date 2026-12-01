@@ -1,0 +1,63 @@
+{% load humanize %}
+{% for pg in pagos %}
+  <tr class="{% if pg.anulado %}opacity-55 line-through bg-rose-50/40{% else %}hover:bg-slate-50/80 transition-colors{% endif %}" data-row="pago">
+    <td class="px-3 py-2.5 num text-slate-400 font-medium">#{{ pg.id_legacy|default:pg.id|unlocalize }}</td>
+    <td class="px-3 py-2.5 num text-slate-500">#{{ pg.prestamo.id_legacy|default:pg.prestamo_id|unlocalize }}</td>
+    <td class="px-3 py-2.5 font-semibold text-slate-900">
+      <a href="{% url 'tablero:ficha_cliente' pg.prestamo.cliente_id %}" class="hover:text-verde transition-colors">{{ pg.prestamo.cliente.nombre_completo }}</a>
+    </td>
+    <td class="px-3 py-2.5 text-slate-500">
+      {% for imp in pg.imputaciones.all %}
+        {% if imp.cuota %}Cuota {{ imp.cuota.numero }}{% else %}Capital{% endif %}{% if not forloop.last %}, {% endif %}
+      {% endfor %}
+    </td>
+    <td class="px-3 py-2.5 text-slate-600 num">{{ pg.fecha|date:"d/m/Y" }}</td>
+    <td class="px-3 py-2.5">
+      <span class="px-2 py-0.5 rounded bg-slate-100 text-[11px] font-medium text-slate-600">{{ pg.get_medio_pago_display }}</span>
+    </td>
+    <td class="px-3 py-2.5 text-right num font-semibold text-emerald-700">{{ pg.moneda }} {{ pg.monto|floatformat:2|intcomma }}</td>
+    <td class="px-3 py-2.5 text-slate-500">{{ pg.nota|default:"—" }}</td>
+    <td class="px-3 py-2.5 text-slate-500">{{ pg.prestamo.prestador.nombre }}</td>
+    <td class="px-3 py-2.5 text-right space-x-1">
+      <a href="{% url 'tablero:recibo_pago' pg.id %}"
+         class="inline-block px-2.5 py-1 rounded-md bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold border border-slate-200 transition">
+        Recibo
+      </a>
+      {% if not pg.anulado %}
+        {% if user.es_admin or pg.dentro_ventana_operador %}
+          <form method="post" action="{% url 'tablero:anular_pago' pg.id %}" class="inline"
+                onsubmit="const m = prompt('Indicá el motivo obligatorio para anular este pago:'); if(!m) return false; this.motivo.value = m;">
+            {% csrf_token %}
+            <input type="hidden" name="motivo" value="">
+            <button type="submit" class="px-2.5 py-1 rounded-md bg-white hover:bg-rose-600 text-rose-600 hover:text-white text-[11px] font-semibold border border-rose-200 hover:border-rose-600 transition">
+              Anular
+            </button>
+          </form>
+        {% else %}
+          <span class="inline-block px-2 py-1 text-[11px] text-slate-400" title="Superó las 48 hs: requiere usuario Administrador">Solo Admin</span>
+        {% endif %}
+      {% else %}
+        <span class="text-[11px] text-rose-600 font-medium">Anulado ({{ pg.motivo_anulacion }})</span>
+      {% endif %}
+    </td>
+  </tr>
+{% empty %}
+  {% if pagina.number == 1 %}
+    <tr><td colspan="10" class="px-4 py-10 text-center text-slate-400">No se registran pagos.</td></tr>
+  {% endif %}
+{% endfor %}
+
+{% if pagina.has_next %}
+  <tr id="cargar-mas-pagos">
+    <td colspan="10" class="px-4 py-3 text-center bg-slate-50/50">
+      <button type="button"
+              hx-get="{% url 'tablero:pagos' %}?pagina={{ pagina.next_page_number|unlocalize }}&q={{ q|urlencode }}&medio={{ medio|urlencode }}&fecha={{ fecha|urlencode }}{% if incluir_anulados %}&anulados=1{% endif %}"
+              hx-trigger="click, revealed once delay:150ms"
+              hx-target="#cargar-mas-pagos"
+              hx-swap="outerHTML"
+              class="text-xs text-verde hover:text-verde-prof font-semibold">
+        Cargar siguientes
+      </button>
+    </td>
+  </tr>
+{% endif %}

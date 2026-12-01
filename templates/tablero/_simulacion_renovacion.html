@@ -1,0 +1,62 @@
+{% load humanize %}
+{% if error %}
+  <div class="px-4 py-3 rounded-lg bg-rose-50 border border-rose-200 text-sm text-rose-700">{{ error }}</div>
+{% elif sim %}
+  <div class="space-y-4">
+    <!-- Ecuación transparente de Renovación -->
+    <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-4 space-y-2 text-xs num">
+      <div class="flex justify-between text-slate-600">
+        <span>Saldo anterior absorbido (#{{ prestamo_ant.id_legacy|default:prestamo_ant.id|unlocalize }})</span>
+        <span class="font-semibold text-slate-900">{{ vals.moneda }} {{ vals.saldo_absorbido|floatformat:2|intcomma }}</span>
+      </div>
+      <div class="flex justify-between text-slate-600">
+        <span>+ Efectivo nuevo a entregar hoy en mano</span>
+        <span class="font-semibold text-verde-prof">{{ vals.moneda }} {{ vals.efectivo_nuevo|floatformat:2|intcomma }}</span>
+      </div>
+      <div class="pt-2 border-t border-slate-200 flex justify-between text-sm font-bold text-slate-900">
+        <span>= Nuevo capital nominal del plan</span>
+        <span>{{ vals.moneda }} {{ vals.capital_nominal|floatformat:2|intcomma }}</span>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+      <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-4">
+        <p class="text-[11px] text-slate-500 font-medium">Nueva cuota</p>
+        <p class="font-display font-bold text-xl text-slate-900 mt-1 num">
+          {{ vals.moneda }} {{ sim.cuotas.0.importe|floatformat:2|intcomma }}
+        </p>
+        <p class="text-[11px] text-slate-400 mt-0.5">
+          {% if vals.tipo == 'SOLO_INTERES' %}Interés periódico{% else %}{{ sim.cuotas|length }} cuota(s){% endif %}
+        </p>
+      </div>
+
+      <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-4">
+        <p class="text-[11px] text-slate-500 font-medium">Total nuevo plan</p>
+        <p class="font-display font-bold text-xl text-slate-900 mt-1 num">
+          {{ vals.moneda }} {{ sim.total_a_pagar|floatformat:2|intcomma }}
+        </p>
+      </div>
+
+      <div class="bg-emerald-50/70 border border-emerald-200/80 rounded-xl p-4">
+        <p class="text-[11px] text-emerald-800 font-medium">Efectivo real a entregar</p>
+        <p class="font-display font-bold text-xl text-emerald-700 mt-1 num">
+          {{ vals.moneda }} {{ vals.efectivo_nuevo|floatformat:2|intcomma }}
+        </p>
+      </div>
+    </div>
+
+    <div class="border border-slate-200/80 rounded-xl overflow-hidden">
+      <div class="px-4 py-2.5 bg-slate-50 border-b border-slate-200/80 text-xs font-semibold text-slate-700">
+        Cronograma del nuevo préstamo ({{ sim.cuotas|length }})
+      </div>
+      <div class="max-h-56 overflow-y-auto divide-y divide-slate-100 text-xs bg-white">
+        {% for c in sim.cuotas %}
+          <div class="px-4 py-2.5 flex justify-between items-center num">
+            <span class="text-slate-600">Cuota {{ c.numero }} · <span class="text-slate-400">{{ c.fecha_vencimiento|date:"d/m/Y" }}</span></span>
+            <span class="font-semibold text-slate-900">{{ vals.moneda }} {{ c.importe|floatformat:2|intcomma }}</span>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+{% endif %}

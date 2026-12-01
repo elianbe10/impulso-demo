@@ -1,0 +1,27 @@
+<div class="bg-white border border-slate-200/80 rounded-xl divide-y divide-slate-100 shadow-sm overflow-hidden">
+  {% for cli in clientes %}
+    <a href="{% url 'tablero:ficha_cliente' cli.id %}"
+       class="block hover:bg-slate-50/90 px-4 py-3.5 transition-colors">
+      <div class="flex items-center justify-between gap-3">
+        <div class="min-w-0">
+          <p class="font-semibold text-sm text-slate-900 truncate">{{ cli.nombre_completo }}</p>
+          <p class="text-xs text-slate-500 mt-0.5 num truncate">
+            {% if cli.dni %}DNI {{ cli.dni }} · {% endif %}
+            {% if cli.telefono %}Tel {{ cli.telefono }}{% else %}Sin teléfono{% endif %}
+            {% if cli.etiqueta_recomendador %} · <span class="text-slate-400">Rec: {{ cli.etiqueta_recomendador }}</span>{% endif %}
+          </p>
+        </div>
+        <div class="flex items-center gap-2.5 shrink-0">
+          {% if cli.codigo_legacy %}
+            <span class="px-2 py-0.5 rounded bg-slate-100 text-[11px] text-slate-500 font-medium num">{{ cli.codigo_legacy }}</span>
+          {% endif %}
+          <span class="text-slate-400 text-sm">→</span>
+        </div>
+      </div>
+    </a>
+  {% empty %}
+    <div class="p-10 text-center">
+      <p class="text-sm text-slate-400">No se encontraron clientes con ese criterio.</p>
+    </div>
+  {% endfor %}
+</div>

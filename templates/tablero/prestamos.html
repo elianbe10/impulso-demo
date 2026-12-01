@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% load humanize %}
+{% block title %}Cartera · Préstamos · Impulso{% endblock %}
+{% block content %}
+{% include "tablero/_tabs_cartera.html" %}
+<header class="mb-6 flex flex-wrap items-end justify-between gap-3">
+  <div>
+    <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Cartera activa e histórica</p>
+    <h2 class="font-display font-bold text-2xl sm:text-3xl text-slate-900 tracking-tight mt-0.5">Resumen General de Préstamos</h2>
+  </div>
+  <a href="{% url 'tablero:calculadora' %}" class="px-4 py-2 rounded-lg bg-verde hover:bg-verde-prof text-white text-sm font-semibold shadow-sm transition">
+    + Nuevo préstamo
+  </a>
+</header>
+
+<form method="get" class="bg-white border border-slate-200/80 rounded-xl p-4 mb-5 grid sm:grid-cols-4 gap-3 shadow-sm">
+  <div class="sm:col-span-2">
+    <input type="search" name="q" value="{{ filtros.q }}" placeholder="Buscar por cliente o #ID..."
+           class="w-full rounded-lg bg-white border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:outline-none focus:border-verde focus:ring-2 focus:ring-verde/15">
+  </div>
+  <div>
+    <select name="estado" onchange="this.form.submit()" class="w-full rounded-lg bg-white border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:outline-none focus:border-verde focus:ring-2 focus:ring-verde/15">
+      <option value="ACTIVO" {% if filtros.estado == 'ACTIVO' %}selected{% endif %}>Solo Activos</option>
+      <option value="INCOBRABLE" {% if filtros.estado == 'INCOBRABLE' %}selected{% endif %}>Incobrables</option>
+      <option value="REFINANCIADO" {% if filtros.estado == 'REFINANCIADO' %}selected{% endif %}>Refinanciados / Renovados</option>
+      <option value="CANCELADO" {% if filtros.estado == 'CANCELADO' %}selected{% endif %}>Cancelados / Pagados</option>
+      <option value="TODOS" {% if filtros.estado == 'TODOS' %}selected{% endif %}>Todos</option>
+    </select>
+  </div>
+  <div class="flex gap-2">
+    <select name="moneda" onchange="this.form.submit()" class="w-full rounded-lg bg-white border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:outline-none focus:border-verde focus:ring-2 focus:ring-verde/15">
+      <option value="">Todas las monedas</option>
+      {% for val, label in monedas %}
+        <option value="{{ val }}" {% if filtros.moneda == val %}selected{% endif %}>{{ val }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit" class="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold shrink-0 transition">Filtrar</button>
+  </div>
+</form>
+
+<div class="bg-white border border-slate-200/80 rounded-xl overflow-hidden shadow-sm">
+  <div class="overflow-x-auto">
+    <table class="w-full text-xs whitespace-nowrap">
+      <thead class="bg-slate-50/90 text-slate-500 uppercase text-[10px] tracking-wider border-b border-slate-200">
+        <tr>
+          <th class="px-3 py-2.5 text-left font-semibold">ID</th>
+          <th class="px-3 py-2.5 text-left font-semibold">Cliente</th>
+          <th class="px-3 py-2.5 text-left font-semibold">Fecha</th>
+          <th class="px-3 py-2.5 text-right font-semibold">Importe</th>
+          <th class="px-3 py-2.5 text-left font-semibold">Modalidad</th>
+          <th class="px-3 py-2.5 text-right font-semibold">Tasa</th>
+          <th class="px-3 py-2.5 text-right font-semibold">Pagado</th>
+          <th class="px-3 py-2.5 text-right font-semibold">Ganancia (Yo)</th>
+          <th class="px-3 py-2.5 text-right font-semibold">Deuda (El)</th>
+          <th class="px-3 py-2.5 text-center font-semibold">Cuotas Rest.</th>
+          <th class="px-3 py-2.5 text-center font-semibold">Estado</th>
+          <th class="px-3 py-2.5 text-left font-semibold">Prestador</th>
+          <th class="px-3 py-2.5 text-left font-semibold">Tipo</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-100" id="tbody-prestamos">
+        {% include "tablero/_filas_prestamos.html" %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

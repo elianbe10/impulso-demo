@@ -1,0 +1,44 @@
+{% load humanize %}
+<div class="bg-white border border-slate-200/80 rounded-xl overflow-hidden shadow-sm">
+  <div class="px-4 py-2.5 border-b border-slate-200/80 text-xs font-semibold text-slate-800">
+    {{ titulo }}
+  </div>
+  <div class="overflow-x-auto">
+    <table class="w-full text-xs">
+      <thead class="bg-slate-50/80 text-slate-500 border-b border-slate-100">
+        <tr>
+          <th class="px-3.5 py-2 text-left font-medium">Concepto</th>
+          <th class="px-3.5 py-2 text-right font-medium">ARS</th>
+          <th class="px-3.5 py-2 text-right font-medium">USD</th>
+          <th class="px-3.5 py-2 text-right font-medium hidden sm:table-cell">EUR</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-100 num">
+        <tr>
+          <td class="px-3.5 py-2 text-slate-500">Total Prestado</td>
+          <td class="px-3.5 py-2 text-right text-slate-700">{{ ind.prestado.ARS|floatformat:2|intcomma }}</td>
+          <td class="px-3.5 py-2 text-right text-slate-700">{{ ind.prestado.USD|floatformat:2|intcomma }}</td>
+          <td class="px-3.5 py-2 text-right text-slate-400 hidden sm:table-cell">{{ ind.prestado.EUR|floatformat:2|intcomma }}</td>
+        </tr>
+        <tr>
+          <td class="px-3.5 py-2 text-slate-500">Total a Cobrar</td>
+          <td class="px-3.5 py-2 text-right text-slate-700">{{ ind.a_cobrar.ARS|floatformat:2|intcomma }}</td>
+          <td class="px-3.5 py-2 text-right text-slate-700">{{ ind.a_cobrar.USD|floatformat:2|intcomma }}</td>
+          <td class="px-3.5 py-2 text-right text-slate-400 hidden sm:table-cell">{{ ind.a_cobrar.EUR|floatformat:2|intcomma }}</td>
+        </tr>
+        <tr>
+          <td class="px-3.5 py-2 text-slate-500">Total Pagado</td>
+          <td class="px-3.5 py-2 text-right text-emerald-700 font-medium">{{ ind.pagado.ARS|floatformat:2|intcomma }}</td>
+          <td class="px-3.5 py-2 text-right text-emerald-700 font-medium">{{ ind.pagado.USD|floatformat:2|intcomma }}</td>
+          <td class="px-3.5 py-2 text-right text-slate-400 hidden sm:table-cell">{{ ind.pagado.EUR|floatformat:2|intcomma }}</td>
+        </tr>
+        <tr class="bg-slate-50/90 font-semibold border-t border-slate-200/80">
+          <td class="px-3.5 py-2.5 text-slate-900">Saldo Pendiente</td>
+          <td class="px-3.5 py-2.5 text-right text-slate-900">{{ ind.saldo.ARS|floatformat:2|intcomma }}</td>
+          <td class="px-3.5 py-2.5 text-right text-slate-900">{{ ind.saldo.USD|floatformat:2|intcomma }}</td>
+          <td class="px-3.5 py-2.5 text-right text-slate-400 hidden sm:table-cell">{{ ind.saldo.EUR|floatformat:2|intcomma }}</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>

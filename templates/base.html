@@ -1,0 +1,637 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="es-AR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow, noarchive">
+  <title>{% block title %}Impulso · Gestión{% endblock %}</title>
+
+  <link rel="icon" type="image/x-icon" href="{% static 'img/favicon.ico' %}">
+  <link rel="apple-touch-icon" sizes="180x180" href="{% static 'img/apple-touch-icon.png' %}">
+  <link rel="manifest" href="{% static 'manifest.json' %}">
+  <meta name="color-scheme" content="only light">
+  <meta name="supported-color-schemes" content="light">
+  <meta name="theme-color" content="#0A4D3C">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Impulso">
+
+  {# Tipografías Impulso: Plus Jakarta Sans (display) + Inter (UI/datos) #}
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet"
+        href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap">
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    // Sistema Impulso Clean Fintech (60% slate neutro / 30% tipografía / 10% marca + semántica)
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            verde:  { DEFAULT: '#0F7B5F', prof: '#0A4D3C', suave: '#ECFDF5' },
+            coral:  '#FF6B4A',
+            sol:    '#F59E0B',
+            menta:  '#D9F2E6',
+            crema:  '#F8FAFC',
+            tinta:  '#0F172A',
+            grist:  '#64748B',
+            alerta: '#E11D48',
+          },
+          fontFamily: {
+            display: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
+            sans:    ['Inter', 'system-ui', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+  <script src="https://unpkg.com/htmx.org@2.0.4"></script>
+
+  <style>
+    :root {
+      color-scheme: only light;
+      supported-color-schemes: light;
+    }
+    html, body {
+      background-color: #F8FAFC !important;
+      color: #0F172A !important;
+      font-family: 'Inter', system-ui, sans-serif;
+    }
+    h1, h2, h3, .font-display { font-family: 'Plus Jakarta Sans', system-ui, sans-serif; }
+    /* Cifras tabulares para montos, cuotas y fechas alineadas verticalmente */
+    .num { font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body class="bg-slate-50 print:bg-white text-slate-900 antialiased min-h-screen {% if user.is_authenticated %}pb-24 lg:pb-8 lg:pl-60 print:pb-0 print:pl-0{% endif %}"
+      hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
+
+  {# SVG isotipo Impulso — sprite reutilizable #}
+  <svg aria-hidden="true" style="position:absolute;width:0;height:0" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="iso-impulso" viewBox="0 -40 220 320">
+      <rect x="55" y="70" width="50" height="200" rx="25" fill="currentColor"/>
+      <circle cx="140" cy="5" r="25" style="fill: var(--acento, currentColor);"/>
+    </symbol>
+  </svg>
+
+  {% if user.is_authenticated %}
+
+  {# =========================  SIDEBAR ESCRITORIO (5 Vistas + CTA Primario)  ========================= #}
+  <aside class="hidden lg:flex print:hidden lg:flex-col lg:fixed lg:inset-y-0 lg:left-0 lg:w-60
+                bg-verde-prof text-white p-4 z-40 border-r border-black/10">
+    <a href="{% url 'tablero:inicio' %}" class="flex items-center gap-2.5 px-2 pb-4 mb-4 border-b border-white/10">
+      <svg class="h-7 w-7 text-white shrink-0" style="--acento: #FF6B4A" viewBox="0 -40 220 320"><use href="#iso-impulso"/></svg>
+      <div>
+        <div class="font-display font-extrabold text-lg leading-none tracking-tight text-white">impulso</div>
+        <div class="text-[11px] text-white/55 mt-0.5">gestión financiera</div>
+      </div>
+    </a>
+
+    {% with activa=seccion_activa %}
+      <a href="{% url 'tablero:calculadora' %}"
+         class="mb-4 flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg text-xs font-bold tracking-wide transition shadow-sm
+                {% if activa == 'calculadora' %}bg-coral text-slate-950{% else %}bg-verde hover:bg-emerald-600 text-white ring-1 ring-white/15{% endif %}">
+        + Nuevo préstamo
+      </a>
+
+      <nav class="flex-1 space-y-4 text-[13px]">
+        <div>
+          <p class="px-2.5 text-[10px] uppercase tracking-[0.14em] text-white/45 font-semibold mb-1.5">Día a día</p>
+          <div class="space-y-0.5">
+            <a href="{% url 'tablero:inicio' %}"
+               class="flex items-center gap-2.5 px-2.5 py-2 rounded-lg transition-colors
+                      {% if activa == 'inicio' %}bg-white/12 text-white font-semibold{% else %}text-white/75 hover:bg-white/5 hover:text-white{% endif %}">
+              <span class="w-1.5 h-1.5 rounded-full {% if activa == 'inicio' %}bg-coral{% else %}bg-white/25{% endif %}"></span> Cobranza de Hoy
+            </a>
+            <a href="{% url 'tablero:calendario' %}"
+               class="flex items-center gap-2.5 px-2.5 py-2 rounded-lg transition-colors
+                      {% if activa == 'calendario' %}bg-white/12 text-white font-semibold{% else %}text-white/75 hover:bg-white/5 hover:text-white{% endif %}">
+              <span class="w-1.5 h-1.5 rounded-full {% if activa == 'calendario' %}bg-coral{% else %}bg-white/25{% endif %}"></span> Calendario
+            </a>
+            <a href="{% url 'tablero:clientes' %}"
+               class="flex items-center gap-2.5 px-2.5 py-2 rounded-lg transition-colors
+                      {% if activa == 'clientes' %}bg-white/12 text-white font-semibold{% else %}text-white/75 hover:bg-white/5 hover:text-white{% endif %}">
+              <span class="w-1.5 h-1.5 rounded-full {% if activa == 'clientes' %}bg-coral{% else %}bg-white/25{% endif %}"></span> Clientes
+            </a>
+          </div>
+        </div>
+
+        <div>
+          <p class="px-2.5 text-[10px] uppercase tracking-[0.14em] text-white/45 font-semibold mb-1.5">Control y Dirección</p>
+          <div class="space-y-0.5">
+            <a href="{% url 'tablero:prestamos' %}"
+               class="flex items-center gap-2.5 px-2.5 py-2 rounded-lg transition-colors
+                      {% if activa == 'cartera' %}bg-white/12 text-white font-semibold{% else %}text-white/75 hover:bg-white/5 hover:text-white{% endif %}">
+              <span class="w-1.5 h-1.5 rounded-full {% if activa == 'cartera' %}bg-coral{% else %}bg-white/25{% endif %}"></span> Cartera
+            </a>
+            <a href="{% url 'tablero:resumen' %}"
+               class="flex items-center gap-2.5 px-2.5 py-2 rounded-lg transition-colors
+                      {% if activa == 'resumen' %}bg-white/12 text-white font-semibold{% else %}text-white/75 hover:bg-white/5 hover:text-white{% endif %}">
+              <span class="w-1.5 h-1.5 rounded-full {% if activa == 'resumen' %}bg-coral{% else %}bg-white/25{% endif %}"></span> Resumen
+            </a>
+          </div>
+        </div>
+      </nav>
+    {% endwith %}
+
+    <div class="pt-3 mt-3 border-t border-white/10 space-y-1.5">
+      <div class="px-2.5 py-2 rounded-lg bg-black/15">
+        <p class="text-xs font-semibold text-white truncate">{{ user.get_short_name|default:user.username }}</p>
+        <p class="text-[11px] text-white/60 truncate">{% if user.es_admin %}Administrador{% else %}Operador · {{ user.prestador.nombre|default:"Sin cartera" }}{% endif %}</p>
+      </div>
+      <a href="{% url 'tablero:exportar_respaldo_completo' %}" class="block px-2.5 py-1.5 rounded-lg text-[11px] text-white/75 hover:bg-white/5 hover:text-white transition-colors">
+        Descargar respaldo (.xlsx)
+      </a>
+      {% if user.is_staff %}
+        <a href="/gestion-interna/" class="block px-2.5 py-1.5 rounded-lg text-[11px] text-white/60 hover:bg-white/5 hover:text-white transition-colors">
+          Backoffice Django
+        </a>
+      {% endif %}
+      <a href="{% url 'usuarios:cambiar_clave' %}" class="block px-2.5 py-1.5 rounded-lg text-[11px] text-white/60 hover:bg-white/5 hover:text-white transition-colors">
+        Cambiar contraseña
+      </a>
+      <form method="post" action="{% url 'usuarios:logout' %}">
+        {% csrf_token %}
+        <button type="submit" class="w-full text-left px-2.5 py-1.5 rounded-lg text-[11px] text-white/60 hover:bg-white/5 hover:text-white transition-colors">
+          Cerrar sesión
+        </button>
+      </form>
+    </div>
+  </aside>
+
+  {# =========================  TOPBAR CON BUSCADOR RÁPIDO DE CLIENTE  ========================= #}
+  <header class="print:hidden sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200/80 px-4 sm:px-6 py-2.5">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2.5">
+      <div class="flex items-center gap-3 flex-1 min-w-[180px]">
+        <a href="{% url 'tablero:inicio' %}" class="flex items-center gap-2 lg:hidden shrink-0">
+          <svg class="h-6 w-6 text-verde-prof" style="--acento: #FF6B4A" viewBox="0 -40 220 320"><use href="#iso-impulso"/></svg>
+          <span class="font-display font-extrabold text-slate-900 tracking-tight">impulso</span>
+        </a>
+        <form method="get" action="{% url 'tablero:clientes' %}" class="flex-1 max-w-sm">
+          <input type="search" name="q" placeholder="Buscar cliente por nombre o DNI..."
+                 class="w-full rounded-lg bg-slate-50 hover:bg-white focus:bg-white border border-slate-200 px-3 py-1.5 text-xs text-slate-900 focus:outline-none focus:border-verde focus:ring-2 focus:ring-verde/15 transition">
+        </form>
+      </div>
+
+      {% if user.es_admin and prestadores_selector %}
+        <form method="post" action="{% url 'tablero:cambiar_cartera' %}" class="flex items-center gap-2">
+          {% csrf_token %}
+          <input type="hidden" name="next" value="{{ request.get_full_path }}">
+          <label class="hidden sm:inline text-[11px] font-medium text-slate-500">
+            Cartera:
+          </label>
+          <select name="prestador_id" onchange="this.form.submit()"
+                  class="rounded-lg bg-slate-50 hover:bg-slate-100/80 border border-slate-200 text-slate-800 text-xs font-semibold px-2.5 py-1.5 focus:outline-none focus:border-verde focus:ring-2 focus:ring-verde/15 transition">
+            <option value="TODOS" {% if not prestador_filtro_id %}selected{% endif %}>Todas (consolidado)</option>
+            {% for pr in prestadores_selector %}
+              <option value="{{ pr.id|unlocalize }}" {% if prestador_filtro_id == pr.id %}selected{% endif %}>{{ pr.nombre }}</option>
+            {% endfor %}
+          </select>
+        </form>
+      {% elif user.prestador %}
+        <div class="flex items-center gap-2">
+          <span class="text-xs px-2.5 py-1 rounded-md bg-slate-100 text-slate-700 border border-slate-200 font-medium">
+            {{ user.prestador.nombre }}
+          </span>
+          <a href="{% url 'usuarios:cambiar_clave' %}" class="lg:hidden text-[11px] font-medium text-slate-500 hover:text-slate-800 px-1.5 py-1">Clave</a>
+          <form method="post" action="{% url 'usuarios:logout' %}" class="lg:hidden inline">
+            {% csrf_token %}
+            <button type="submit" class="text-[11px] font-medium text-slate-500 hover:text-rose-600 px-1.5 py-1">Salir</button>
+          </form>
+        </div>
+      {% endif %}
+    </div>
+  </header>
+  {% endif %}
+
+  {# =========================  CONTENIDO  ========================= #}
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6">
+    {% if messages %}
+      <div class="print:hidden space-y-2 mb-5">
+        {% for message in messages %}
+          <div class="px-4 py-3 rounded-lg text-sm font-medium border shadow-sm
+            {% if message.tags == 'error' %}bg-rose-50 border-rose-200 text-rose-800
+            {% elif message.tags == 'warning' %}bg-amber-50 border-amber-200 text-amber-900
+            {% else %}bg-emerald-50 border-emerald-200 text-emerald-800{% endif %}">
+            {{ message }}
+          </div>
+        {% endfor %}
+      </div>
+    {% endif %}
+
+    {% block content %}{% endblock %}
+  </main>
+
+  {% if user.is_authenticated %}
+  {# =========================  BOTTOM NAV MÓVIL (5 Destinos Puros — Modo Calle)  ========================= #}
+  <nav class="lg:hidden print:hidden fixed bottom-0 inset-x-0 bg-white/95 backdrop-blur border-t border-slate-200
+              grid grid-cols-5 z-50 shadow-[0_-1px_3px_rgba(15,23,42,0.04)]"
+       style="padding-bottom: env(safe-area-inset-bottom, 0px);">
+    {% with activa=seccion_activa %}
+      <a href="{% url 'tablero:inicio' %}" class="relative flex flex-col items-center justify-center py-2.5 text-[11px] font-semibold {% if activa == 'inicio' %}text-verde-prof{% else %}text-slate-500{% endif %}">
+        {% if activa == 'inicio' %}<span class="absolute top-0 w-7 h-0.5 rounded-b bg-verde"></span>{% endif %}
+        Hoy
+      </a>
+      <a href="{% url 'tablero:calendario' %}" class="relative flex flex-col items-center justify-center py-2.5 text-[11px] font-semibold {% if activa == 'calendario' %}text-verde-prof{% else %}text-slate-500{% endif %}">
+        {% if activa == 'calendario' %}<span class="absolute top-0 w-7 h-0.5 rounded-b bg-verde"></span>{% endif %}
+        Agenda
+      </a>
+      <a href="{% url 'tablero:calculadora' %}" class="relative flex flex-col items-center justify-center py-2 text-[11px] font-bold {% if activa == 'calculadora' %}text-verde-prof{% else %}text-verde{% endif %}">
+        <span class="px-2.5 py-1 rounded-md {% if activa == 'calculadora' %}bg-verde text-white{% else %}bg-emerald-50 text-verde-prof border border-emerald-200{% endif %}">+ Prestar</span>
+      </a>
+      <a href="{% url 'tablero:clientes' %}" class="relative flex flex-col items-center justify-center py-2.5 text-[11px] font-semibold {% if activa == 'clientes' %}text-verde-prof{% else %}text-slate-500{% endif %}">
+        {% if activa == 'clientes' %}<span class="absolute top-0 w-7 h-0.5 rounded-b bg-verde"></span>{% endif %}
+        Clientes
+      </a>
+      <a href="{% url 'tablero:prestamos' %}" class="relative flex flex-col items-center justify-center py-2.5 text-[11px] font-semibold {% if activa == 'cartera' or activa == 'resumen' %}text-verde-prof{% else %}text-slate-500{% endif %}">
+        {% if activa == 'cartera' or activa == 'resumen' %}<span class="absolute top-0 w-7 h-0.5 rounded-b bg-verde"></span>{% endif %}
+        Cartera
+      </a>
+    {% endwith %}
+  </nav>
+
+  {# =========================  MODAL GLOBAL DE COBRO FLEXIBLE / RÁPIDO  ========================= #}
+  <div id="modal-cobro-rapido" class="hidden print:hidden fixed inset-0 z-[70]" role="dialog" aria-modal="true" aria-labelledby="cobro-modal-cliente">
+    <div class="absolute inset-0 bg-slate-900/50 backdrop-blur-[1px]" onclick="cerrarModalCobro()"></div>
+    <div class="absolute inset-x-0 bottom-0 sm:inset-auto sm:top-1/2 sm:left-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2
+                sm:w-full sm:max-w-md bg-white rounded-t-2xl sm:rounded-2xl shadow-2xl border border-slate-200 overflow-hidden"
+         style="padding-bottom: env(safe-area-inset-bottom, 0px);">
+      <div class="sm:hidden w-10 h-1 rounded-full bg-slate-300 mx-auto mt-2.5"></div>
+      <form id="form-modal-cobro" method="post" action="" class="p-5 space-y-4">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+        <input type="hidden" name="medio_pago" id="cobro-inp-medio" value="EFECTIVO">
+
+        <div class="flex items-start justify-between gap-3">
+          <div class="min-w-0">
+            <p class="text-[10px] font-semibold uppercase tracking-wider text-verde">Registrar cobro</p>
+            <h3 id="cobro-modal-cliente" class="font-display font-bold text-lg text-slate-900 truncate mt-0.5">Cliente</h3>
+            <p id="cobro-modal-detalle" class="text-xs text-slate-500 num mt-0.5">Cuota</p>
+          </div>
+          <button type="button" onclick="cerrarModalCobro()"
+                  class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-500 hover:text-slate-700 font-bold text-sm shrink-0">
+            ✕
+          </button>
+        </div>
+
+        <!-- Importe cobrado + Botón rápido Pago Total -->
+        <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-3.5 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <label for="cobro-inp-monto" class="text-xs font-semibold text-slate-700">¿Cuánto pagó?</label>
+            <button type="button" id="cobro-btn-total" onclick="aplicarMontoTotalCobro()"
+                    class="px-2.5 py-1 rounded-md bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 text-[11px] font-bold num transition">
+              Pago total
+            </button>
+          </div>
+
+          <div class="relative flex items-center">
+            <span id="cobro-lbl-moneda" class="absolute left-3 text-xs font-bold text-slate-400 num select-none">ARS</span>
+            <input type="number" step="0.01" min="0.01" name="monto" id="cobro-inp-monto" required inputmode="decimal"
+                   oninput="actualizarEstadoMontoCobro()"
+                   class="w-full rounded-lg bg-white border border-slate-300 pl-12 pr-9 py-2.5 font-display font-bold text-lg text-slate-900 num focus:outline-none focus:border-verde focus:ring-2 focus:ring-verde/15">
+            <button type="button" onclick="limpiarMontoCobro()" title="Escribir otro importe"
+                    class="absolute right-2.5 px-1.5 py-0.5 rounded text-slate-400 hover:text-slate-700 hover:bg-slate-100 text-xs font-bold">
+              ✕
+            </button>
+          </div>
+
+          <p id="cobro-leyenda-saldo" class="text-[11px] font-medium text-emerald-700 num">
+            Cancela el total de la cuota.
+          </p>
+        </div>
+
+        <!-- Selector en 1 toque: Efectivo | Transferencia -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1.5">Medio de cobro</label>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" id="cobro-btn-ef" onclick="seleccionarMedioCobro('EFECTIVO')"
+                    class="py-2 px-3 rounded-lg text-xs font-semibold border transition bg-slate-900 text-white border-slate-900 shadow-sm">
+              Efectivo
+            </button>
+            <button type="button" id="cobro-btn-tr" onclick="seleccionarMedioCobro('TRANSFERENCIA')"
+                    class="py-2 px-3 rounded-lg text-xs font-semibold border transition bg-white text-slate-700 border-slate-200 hover:bg-slate-50">
+              Transferencia
+            </button>
+          </div>
+        </div>
+
+        <!-- Fecha + Nota opcional -->
+        <div class="grid grid-cols-12 gap-2.5">
+          <div class="col-span-5">
+            <label for="cobro-inp-fecha" class="block text-[11px] font-semibold text-slate-600 mb-1">Fecha</label>
+            <input type="date" name="fecha" id="cobro-inp-fecha" value="{% now 'Y-m-d' %}" required
+                   class="w-full rounded-lg bg-white border border-slate-300 px-2.5 py-2 text-xs text-slate-900 num focus:outline-none focus:border-verde focus:ring-2 focus:ring-verde/15">
+          </div>
+          <div class="col-span-7">
+            <label for="cobro-inp-nota" class="block text-[11px] font-semibold text-slate-600 mb-1">Nota <span class="font-normal text-slate-400">(opcional)</span></label>
+            <input type="text" name="nota" id="cobro-inp-nota" maxlength="200" placeholder="Ej: parcial, comprobante..."
+                   class="w-full rounded-lg bg-white border border-slate-300 px-2.5 py-2 text-xs text-slate-900 focus:outline-none focus:border-verde focus:ring-2 focus:ring-verde/15">
+          </div>
+        </div>
+
+        <div class="flex gap-2.5 pt-1">
+          <button type="button" onclick="cerrarModalCobro()"
+                  class="px-4 py-2.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold transition">
+            Cancelar
+          </button>
+          <button type="submit"
+                  class="flex-1 py-2.5 px-4 rounded-xl bg-verde hover:bg-verde-prof text-white text-sm font-semibold shadow-sm transition">
+            Confirmar cobro
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      let saldoActualCuota = 0;
+      let monedaActualCuota = 'ARS';
+      const hoyDefault = "{% now 'Y-m-d' %}";
+
+      function formatearImporte(n) {
+        const esEntero = Math.abs(n - Math.round(n)) < 0.005;
+        return n.toLocaleString('es-AR', {
+          minimumFractionDigits: esEntero ? 0 : 2,
+          maximumFractionDigits: 2,
+        });
+      }
+
+      function valorInputLimpio(n) {
+        const fijo = Number(n).toFixed(2);
+        return fijo.endsWith('.00') ? fijo.slice(0, -3) : fijo;
+      }
+
+      window.seleccionarMedioCobro = function (medio) {
+        const inp = document.getElementById('cobro-inp-medio');
+        const btnEf = document.getElementById('cobro-btn-ef');
+        const btnTr = document.getElementById('cobro-btn-tr');
+        if (!inp || !btnEf || !btnTr) return;
+        inp.value = medio;
+        const clsActivo = 'py-2 px-3 rounded-lg text-xs font-semibold border transition bg-slate-900 text-white border-slate-900 shadow-sm';
+        const clsInactivo = 'py-2 px-3 rounded-lg text-xs font-semibold border transition bg-white text-slate-700 border-slate-200 hover:bg-slate-50';
+        btnEf.className = medio === 'EFECTIVO' ? clsActivo : clsInactivo;
+        btnTr.className = medio === 'TRANSFERENCIA' ? clsActivo : clsInactivo;
+      };
+
+      window.actualizarEstadoMontoCobro = function () {
+        const inp = document.getElementById('cobro-inp-monto');
+        const leyenda = document.getElementById('cobro-leyenda-saldo');
+        if (!inp || !leyenda) return;
+        const val = parseFloat(inp.value);
+        if (isNaN(val) || val <= 0) {
+          leyenda.textContent = 'Ingresá el importe entregado por el cliente.';
+          leyenda.className = 'text-[11px] font-medium text-slate-500 num';
+          return;
+        }
+        const diff = saldoActualCuota - val;
+        if (Math.abs(diff) < 0.009) {
+          leyenda.textContent = '✓ Cancela el total de la cuota (' + monedaActualCuota + ' ' + formatearImporte(saldoActualCuota) + ').';
+          leyenda.className = 'text-[11px] font-semibold text-emerald-700 num';
+        } else if (diff > 0) {
+          leyenda.textContent = 'Pago parcial · Quedará saldo de ' + monedaActualCuota + ' ' + formatearImporte(diff) + '.';
+          leyenda.className = 'text-[11px] font-semibold text-amber-700 num';
+        } else {
+          leyenda.textContent = 'Supera esta cuota por ' + monedaActualCuota + ' ' + formatearImporte(Math.abs(diff)) + ' (el excedente se imputará a la siguiente).';
+          leyenda.className = 'text-[11px] font-semibold text-indigo-700 num';
+        }
+      };
+
+      window.aplicarMontoTotalCobro = function () {
+        const inp = document.getElementById('cobro-inp-monto');
+        if (!inp) return;
+        inp.value = valorInputLimpio(saldoActualCuota);
+        window.actualizarEstadoMontoCobro();
+      };
+
+      window.limpiarMontoCobro = function () {
+        const inp = document.getElementById('cobro-inp-monto');
+        if (!inp) return;
+        inp.value = '';
+        window.actualizarEstadoMontoCobro();
+        inp.focus();
+      };
+
+      window.abrirModalCobro = function (opts) {
+        const modal = document.getElementById('modal-cobro-rapido');
+        const form = document.getElementById('form-modal-cobro');
+        if (!modal || !form) return;
+
+        saldoActualCuota = parseFloat(opts.saldo || '0') || 0;
+        monedaActualCuota = opts.moneda || 'ARS';
+        const cuotaIdLimpio = String(opts.cuotaId || '').replace(/\D/g, '');
+        if (!cuotaIdLimpio) return;
+
+        form.action = '/cobrar/' + cuotaIdLimpio + '/';
+        document.getElementById('cobro-modal-cliente').textContent = opts.cliente || 'Cliente';
+        document.getElementById('cobro-modal-detalle').textContent = opts.detalle || '';
+        document.getElementById('cobro-lbl-moneda').textContent = monedaActualCuota;
+        document.getElementById('cobro-btn-total').textContent = 'Pago total: ' + monedaActualCuota + ' ' + formatearImporte(saldoActualCuota);
+        document.getElementById('cobro-inp-monto').value = valorInputLimpio(saldoActualCuota);
+        document.getElementById('cobro-inp-fecha').value = hoyDefault;
+        document.getElementById('cobro-inp-nota').value = '';
+        window.seleccionarMedioCobro('EFECTIVO');
+        window.actualizarEstadoMontoCobro();
+
+        modal.classList.remove('hidden');
+      };
+
+      window.cerrarModalCobro = function () {
+        const modal = document.getElementById('modal-cobro-rapido');
+        if (modal) modal.classList.add('hidden');
+      };
+
+      document.addEventListener('click', function (ev) {
+        const btn = ev.target.closest('[data-cobrar-cuota]');
+        if (!btn) return;
+        ev.preventDefault();
+        window.abrirModalCobro({
+          cuotaId: btn.getAttribute('data-cobrar-cuota'),
+          cliente: btn.getAttribute('data-cliente'),
+          detalle: btn.getAttribute('data-detalle'),
+          moneda: btn.getAttribute('data-moneda'),
+          saldo: btn.getAttribute('data-saldo'),
+        });
+      });
+
+      document.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Escape') window.cerrarModalCobro();
+      });
+    })();
+  </script>
+
+  {# =========================  CORTINA Y AUTO-BLOQUEO BANCARIO (30s EN SEGUNDO PLANO / CIERRE)  ========================= #}
+  <div id="cortina-seguridad" class="hidden print:hidden fixed inset-0 z-[100] bg-verde-prof text-white flex flex-col items-center justify-center gap-3 select-none">
+    <svg class="h-12 w-12 text-white" style="--acento: #FF6B4A" viewBox="0 -40 220 320"><use href="#iso-impulso"/></svg>
+    <p class="font-display font-extrabold text-xl tracking-tight">impulso</p>
+    <p class="text-xs text-white/70">Sesión protegida</p>
+  </div>
+
+  <form id="form-cierre-seguridad" method="post" action="{% url 'usuarios:logout' %}?motivo=bloqueo" class="hidden">
+    {% csrf_token %}
+    <input type="hidden" name="motivo" value="bloqueo">
+  </form>
+
+  <script>
+    (function () {
+      const LIMITE_SEGUNDO_PLANO_MS = 30 * 1000;   // 30 segundos fuera de la app o en segundo plano
+      const LIMITE_INACTIVIDAD_MS   = 300 * 1000;  // 5 minutos sin tocar nada con pantalla abierta
+      const nonce = "{{ request.session.seguridad_nonce|default:'impulso' }}";
+      const KEY_BG = 'impulso_bg_' + nonce;
+      const KEY_HB = 'impulso_hb_' + nonce;
+      const urlLogout = "{% url 'usuarios:logout' %}?motivo=bloqueo";
+      const urlLoginBloqueo = "{% url 'usuarios:login' %}?motivo=bloqueo";
+      const urlLoginInactivo = "{% url 'usuarios:login' %}?motivo=inactividad";
+      const csrfToken = "{{ csrf_token }}";
+
+      let timerSegundoPlano = null;
+      let timerInactividad = null;
+      let cerrandoSesion = false;
+
+      function mostrarCortina(visible) {
+        const c = document.getElementById('cortina-seguridad');
+        if (!c) return;
+        if (visible) c.classList.remove('hidden');
+        else c.classList.add('hidden');
+      }
+
+      function ejecutarCierreSeguro(motivo) {
+        if (cerrandoSesion) return;
+        cerrandoSesion = true;
+        mostrarCortina(true);
+        try {
+          localStorage.removeItem(KEY_BG);
+          localStorage.removeItem(KEY_HB);
+        } catch (e) {}
+
+        const destinoLogin = motivo === 'inactividad' ? urlLoginInactivo : urlLoginBloqueo;
+        const endpoint = "{% url 'usuarios:logout' %}?motivo=" + encodeURIComponent(motivo);
+
+        fetch(endpoint, {
+          method: 'POST',
+          headers: { 'X-CSRFToken': csrfToken },
+          credentials: 'same-origin',
+          redirect: 'manual',
+          keepalive: true,
+        })
+          .catch(function () {})
+          .finally(function () {
+            window.location.replace(destinoLogin);
+          });
+      }
+
+      function verificarExpiracionAlVolver() {
+        if (cerrandoSesion) return true;
+        const ahora = Date.now();
+        let bgTs = 0;
+        let hbTs = 0;
+        try {
+          bgTs = parseInt(localStorage.getItem(KEY_BG) || '0', 10) || 0;
+          hbTs = parseInt(localStorage.getItem(KEY_HB) || '0', 10) || 0;
+        } catch (e) {}
+
+        if ((bgTs > 0 && (ahora - bgTs) >= LIMITE_SEGUNDO_PLANO_MS) ||
+            (hbTs > 0 && (ahora - hbTs) >= LIMITE_SEGUNDO_PLANO_MS)) {
+          ejecutarCierreSeguro('bloqueo');
+          return true;
+        }
+
+        if (document.visibilityState === 'visible') {
+          if (timerSegundoPlano) {
+            clearTimeout(timerSegundoPlano);
+            timerSegundoPlano = null;
+          }
+          try {
+            localStorage.removeItem(KEY_BG);
+            localStorage.setItem(KEY_HB, String(ahora));
+          } catch (e) {}
+          mostrarCortina(false);
+        }
+        return false;
+      }
+
+      function entrarEnSegundoPlano(mostrarPantallaProtectora) {
+        if (cerrandoSesion) return;
+        const ahora = Date.now();
+        try {
+          if (!localStorage.getItem(KEY_BG)) {
+            localStorage.setItem(KEY_BG, String(ahora));
+          }
+          localStorage.setItem(KEY_HB, String(ahora));
+        } catch (e) {}
+
+        if (mostrarPantallaProtectora) {
+          mostrarCortina(true);
+        }
+
+        if (timerSegundoPlano) clearTimeout(timerSegundoPlano);
+        timerSegundoPlano = setTimeout(function () {
+          ejecutarCierreSeguro('bloqueo');
+        }, LIMITE_SEGUNDO_PLANO_MS);
+      }
+
+      function reiniciarRelojInactividad() {
+        if (cerrandoSesion) return;
+        if (timerInactividad) clearTimeout(timerInactividad);
+        timerInactividad = setTimeout(function () {
+          ejecutarCierreSeguro('inactividad');
+        }, LIMITE_INACTIVIDAD_MS);
+      }
+
+      // 1. Chequeo inmediato al cargar o reabrir la PWA
+      if (verificarExpiracionAlVolver()) return;
+      reiniciarRelojInactividad();
+
+      // 2. Latido local cada 5s mientras la app esté abierta en primer plano
+      setInterval(function () {
+        if (!cerrandoSesion && document.visibilityState === 'visible') {
+          try {
+            localStorage.setItem(KEY_HB, String(Date.now()));
+          } catch (e) {}
+        }
+      }, 5000);
+
+      // 3. Cambio de visibilidad (minimizar, cambiar de app, bloquear pantalla)
+      document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState === 'hidden') {
+          entrarEnSegundoPlano(true);
+        } else {
+          verificarExpiracionAlVolver();
+          reiniciarRelojInactividad();
+        }
+      });
+
+      // 4. Cierre de pestaña / ventana / deslizar PWA (sin parpadeo en navegación interna)
+      window.addEventListener('pagehide', function () {
+        entrarEnSegundoPlano(false);
+      });
+
+      // 5. Retorno desde caché del navegador (bfcache en Android / iOS)
+      window.addEventListener('pageshow', function (ev) {
+        if (ev.persisted || document.visibilityState === 'visible') {
+          verificarExpiracionAlVolver();
+        }
+      });
+
+      window.addEventListener('focus', function () {
+        verificarExpiracionAlVolver();
+      });
+
+      // 6. Actividad del usuario en primer plano
+      ['pointerdown', 'keydown', 'touchstart', 'scroll'].forEach(function (evName) {
+        window.addEventListener(evName, reiniciarRelojInactividad, { passive: true });
+      });
+    })();
+  </script>
+  {% endif %}
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('/sw.js').catch(function () {});
+      });
+    }
+  </script>
+</body>
+</html>

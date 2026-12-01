@@ -1,0 +1,19 @@
+{% with est=c.estado %}
+  {% if est == 'PAGADO' %}
+    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-800 ring-1 ring-inset ring-emerald-600/25">✓ Pagado</span>
+  {% elif est == 'PAGADO_ATRASADO' %}
+    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-800 ring-1 ring-inset ring-emerald-600/25">✓ Pagado atrasado</span>
+  {% elif est == 'VENCIDO' %}
+    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-rose-600 text-white shadow-sm">! Vencido</span>
+  {% elif est == 'PARCIAL_VENCIDO' %}
+    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-rose-100 text-rose-800 ring-1 ring-inset ring-rose-600/30">! Parcial vencido</span>
+  {% elif c.listo_para_cobrar %}
+    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-blue-600 text-white shadow-sm">$ Efectivo listo</span>
+  {% elif c.leyenda_dias == 'Vence hoy' %}
+    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-coral text-slate-950 shadow-sm">● Vence hoy</span>
+  {% elif est == 'PARCIAL' %}
+    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-purple-50 text-purple-800 ring-1 ring-inset ring-purple-600/25">½ Parcial</span>
+  {% else %}
+    <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium bg-slate-100 text-slate-700 ring-1 ring-inset ring-slate-300">Pendiente</span>
+  {% endif %}
+{% endwith %}

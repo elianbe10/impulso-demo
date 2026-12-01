@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% load humanize %}
+{% block title %}Cartera · Historial de Cobros · Impulso{% endblock %}
+{% block content %}
+{% include "tablero/_tabs_cartera.html" %}
+<header class="mb-6 flex flex-wrap items-end justify-between gap-3">
+  <div>
+    <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Cobranzas e imputaciones</p>
+    <h2 class="font-display font-bold text-2xl sm:text-3xl text-slate-900 tracking-tight mt-0.5">Historial de Cobros</h2>
+  </div>
+</header>
+
+<form method="get" class="bg-white border border-slate-200/80 rounded-xl p-4 mb-5 flex flex-wrap items-center gap-3 shadow-sm">
+  <input type="search" name="q" value="{{ q }}" placeholder="Buscar por cliente, #ID Pago, #ID Préstamo o nota..."
+         class="flex-1 min-w-[200px] rounded-lg bg-white border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:outline-none focus:border-verde focus:ring-2 focus:ring-verde/15">
+  <input type="date" name="fecha" value="{{ fecha }}" onchange="this.form.submit()"
+         title="Filtrar por día exacto de cobro"
+         class="rounded-lg bg-white border border-slate-300 px-3 py-2 text-sm text-slate-900 num focus:outline-none focus:border-verde focus:ring-2 focus:ring-verde/15">
+  <select name="medio" onchange="this.form.submit()"
+          class="rounded-lg bg-white border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:outline-none focus:border-verde focus:ring-2 focus:ring-verde/15">
+    <option value="">Todos los medios</option>
+    {% for val, label in medios_pago %}
+      <option value="{{ val }}" {% if medio == val %}selected{% endif %}>{{ label }}</option>
+    {% endfor %}
+  </select>
+  <label class="flex items-center gap-2 text-sm text-slate-600 select-none">
+    <input type="checkbox" name="anulados" value="1" {% if incluir_anulados %}checked{% endif %} onchange="this.form.submit()"
+           class="w-4 h-4 rounded accent-verde">
+    Mostrar anulados
+  </label>
+  <button type="submit" class="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold transition">Buscar</button>
+</form>
+
+<div class="bg-white border border-slate-200/80 rounded-xl overflow-hidden shadow-sm">
+  <div class="overflow-x-auto">
+    <table class="w-full text-xs whitespace-nowrap">
+      <thead class="bg-slate-50/90 text-slate-500 uppercase text-[10px] tracking-wider border-b border-slate-200">
+        <tr>
+          <th class="px-3 py-2.5 text-left font-semibold">ID Pago</th>
+          <th class="px-3 py-2.5 text-left font-semibold">Préstamo</th>
+          <th class="px-3 py-2.5 text-left font-semibold">Cliente</th>
+          <th class="px-3 py-2.5 text-left font-semibold">Imputación</th>
+          <th class="px-3 py-2.5 text-left font-semibold">Fecha Pago</th>
+          <th class="px-3 py-2.5 text-left font-semibold">Medio</th>
+          <th class="px-3 py-2.5 text-right font-semibold">Monto</th>
+          <th class="px-3 py-2.5 text-left font-semibold">Nota</th>
+          <th class="px-3 py-2.5 text-left font-semibold">Prestador</th>
+          <th class="px-3 py-2.5 text-right font-semibold">Acción</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-100" id="tbody-pagos">
+        {% include "tablero/_filas_pagos.html" %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

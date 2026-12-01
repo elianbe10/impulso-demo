@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% load humanize %}
+{% block title %}Cartera · Cuotas y Vencimientos · Impulso{% endblock %}
+{% block content %}
+{% include "tablero/_tabs_cartera.html" %}
+<header class="mb-6 flex flex-wrap items-end justify-between gap-3">
+  <div>
+    <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Seguimiento de vencimientos</p>
+    <h2 class="font-display font-bold text-2xl sm:text-3xl text-slate-900 tracking-tight mt-0.5">Grilla General de Cuotas y Vencimientos</h2>
+    <p class="text-xs text-slate-500 mt-1 num">
+      {{ total_registros }} cuotas filtradas · Página {{ pagina.number|unlocalize }}/{{ pagina.paginator.num_pages|unlocalize }} · Saldo filtrado:
+      <span class="text-slate-900 font-semibold">ARS {{ totales_saldo.ARS|floatformat:2|intcomma }}</span> ·
+      <span class="text-slate-900 font-semibold">USD {{ totales_saldo.USD|floatformat:2|intcomma }}</span>
+    </p>
+  </div>
+  <a href="{% url 'tablero:exportar_estados' %}?q={{ filtros.q }}&estado={{ filtros.estado }}&moneda={{ filtros.moneda }}"
+     class="px-4 py-2 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-sm font-semibold shadow-sm transition">
+    Exportar vista a Excel
+  </a>
+</header>
+
+<!-- Barra de Filtros -->
+<form method="get" class="bg-white border border-slate-200/80 rounded-xl p-4 mb-5 grid sm:grid-cols-4 gap-3 items-end shadow-sm">
+  <div class="sm:col-span-2">
+    <label class="block text-xs font-medium text-slate-600 mb-1.5">Buscar por cliente, código o #ID préstamo</label>
+    <input type="search" name="q" value="{{ filtros.q }}" placeholder="Ej: Pérez, Cli_002 o 542..."
+           class="w-full rounded-lg bg-white border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:outline-none focus:border-verde focus:ring-2 focus:ring-verde/15">
+  </div>
+  <div>
+    <label class="block text-xs font-medium text-slate-600 mb-1.5">Estado de cuota</label>
+    <select name="estado" onchange="this.form.submit()" class="w-full rounded-lg bg-white border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:outline-none focus:border-verde focus:ring-2 focus:ring-verde/15">
+      <option value="PENDIENTES_Y_VENCIDOS" {% if filtros.estado == 'PENDIENTES_Y_VENCIDOS' %}selected{% endif %}>Con saldo pendiente (Activas)</option>
+      <option value="VENCIDO" {% if filtros.estado == 'VENCIDO' %}selected{% endif %}>Solo vencidas</option>
+      <option value="PENDIENTE" {% if filtros.estado == 'PENDIENTE' %}selected{% endif %}>Solo pendientes</option>
+      <option value="PARCIAL" {% if filtros.estado == 'PARCIAL' %}selected{% endif %}>Solo parciales</option>
+      <option value="PAGADO" {% if filtros.estado == 'PAGADO' %}selected{% endif %}>Pagadas en término</option>
+      <option value="PAGADO_ATRASADO" {% if filtros.estado == 'PAGADO_ATRASADO' %}selected{% endif %}>Pagadas con atraso</option>
+      <option value="TODOS" {% if filtros.estado == 'TODOS' %}selected{% endif %}>Todas las cuotas</option>
+    </select>
+  </div>
+  <div class="flex gap-2">
+    <select name="moneda" onchange="this.form.submit()" class="w-full rounded-lg bg-white border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:outline-none focus:border-verde focus:ring-2 focus:ring-verde/15">
+      <option value="">Todas las monedas</option>
+      {% for val, label in monedas %}
+        <option value="{{ val }}" {% if filtros.moneda == val %}selected{% endif %}>{{ val }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit" class="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold shrink-0 transition">Filtrar</button>
+  </div>
+</form>
+
+<!-- Tabla Maestra Estados -->
+<div class="bg-white border border-slate-200/80 rounded-xl overflow-hidden shadow-sm">
+  <div class="overflow-x-auto">
+    <table class="w-full text-xs whitespace-nowrap">
+      <thead class="bg-slate-50/90 text-slate-500 uppercase text-[10px] tracking-wider border-b border-slate-200">
+        <tr>
+          <th class="px-3 py-2.5 text-left font-semibold">ID</th>
+          <th class="px-3 py-2.5 text-left font-semibold">Cliente</th>
+          <th class="px-3 py-2.5 text-left font-semibold">Modalidad</th>
+          <th class="px-3 py-2.5 text-left font-semibold">Cuota</th>
+          <th class="px-3 py-2.5 text-left font-semibold">Fecha Vence</th>
+          <th class="px-3 py-2.5 text-right font-semibold">Importe</th>
+          <th class="px-3 py-2.5 text-right font-semibold">Pagado</th>
+          <th class="px-3 py-2.5 text-right font-semibold">Saldo</th>
+          <th class="px-3 py-2.5 text-center font-semibold">Estado</th>
+          <th class="px-3 py-2.5 text-left font-semibold">Días</th>
+          <th class="px-3 py-2.5 text-left font-semibold">Prestador</th>
+          <th class="px-3 py-2.5 text-right font-semibold">Acción</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-100" id="tbody-estados">
+        {% include "tablero/_filas_estados.html" %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

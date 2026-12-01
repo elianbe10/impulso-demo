@@ -1,0 +1,54 @@
+{% load humanize %}
+{% for c in cuotas %}
+  <tr class="hover:bg-slate-50/80 transition-colors" data-row="estado">
+    <td class="px-3 py-2.5 num text-slate-400 font-medium">#{{ c.prestamo.id_legacy|default:c.prestamo_id|unlocalize }}</td>
+    <td class="px-3 py-2.5 font-semibold text-slate-900">
+      <a href="{% url 'tablero:ficha_cliente' c.prestamo.cliente_id %}" class="hover:text-verde transition-colors">{{ c.prestamo.cliente.nombre_completo }}</a>
+    </td>
+    <td class="px-3 py-2.5 text-slate-500">{{ c.prestamo.get_modalidad_display }}</td>
+    <td class="px-3 py-2.5 text-slate-700 num">Cuota {{ c.numero }}</td>
+    <td class="px-3 py-2.5 text-slate-600 num">{{ c.fecha_vencimiento|date:"d/m/Y" }}</td>
+    <td class="px-3 py-2.5 text-right num text-slate-700">{{ c.prestamo.moneda }} {{ c.importe|floatformat:2|intcomma }}</td>
+    <td class="px-3 py-2.5 text-right num text-emerald-700 font-medium">{{ c.pagado|floatformat:2|intcomma }}</td>
+    <td class="px-3 py-2.5 text-right num font-semibold {% if c.estado == 'VENCIDO' or c.estado == 'PARCIAL_VENCIDO' %}text-rose-600{% elif c.saldo > 0 %}text-slate-900{% else %}text-slate-400{% endif %}">
+      {{ c.saldo|floatformat:2|intcomma }}
+    </td>
+    <td class="px-3 py-2.5 text-center">{% include "tablero/_badge_estado_cuota.html" with c=c %}</td>
+    <td class="px-3 py-2.5 text-xs {% if c.estado == 'VENCIDO' or c.estado == 'PARCIAL_VENCIDO' %}text-rose-600 font-medium{% else %}text-slate-500{% endif %}">{{ c.leyenda_dias }}</td>
+    <td class="px-3 py-2.5 text-slate-500">{{ c.prestamo.prestador.nombre }}</td>
+    <td class="px-3 py-2.5 text-right">
+      {% if c.saldo > 0 and c.prestamo.estado == 'ACTIVO' %}
+        <button type="button"
+                data-cobrar-cuota="{{ c.id|unlocalize }}"
+                data-cliente="{{ c.prestamo.cliente.nombre_completo }}"
+                data-detalle="#{{ c.prestamo.id_legacy|default:c.prestamo_id|unlocalize }} · Cuota {{ c.numero }} · Vence {{ c.fecha_vencimiento|date:'d/m/Y' }}"
+                data-moneda="{{ c.prestamo.moneda }}"
+                data-saldo="{{ c.saldo|stringformat:'.2f' }}"
+                class="px-2.5 py-1 rounded-md bg-verde hover:bg-verde-prof text-[11px] font-semibold text-white shadow-sm transition">
+          Cobrar
+        </button>
+      {% else %}
+        <span class="text-slate-300">—</span>
+      {% endif %}
+    </td>
+  </tr>
+{% empty %}
+  {% if pagina.number == 1 %}
+    <tr><td colspan="12" class="px-4 py-10 text-center text-slate-400">No hay cuotas para los filtros seleccionados.</td></tr>
+  {% endif %}
+{% endfor %}
+
+{% if pagina.has_next %}
+  <tr id="cargar-mas-estados">
+    <td colspan="12" class="px-4 py-3 text-center bg-slate-50/50">
+      <button type="button"
+              hx-get="{% url 'tablero:estados' %}?pagina={{ pagina.next_page_number|unlocalize }}&q={{ filtros.q|urlencode }}&estado={{ filtros.estado }}&moneda={{ filtros.moneda }}"
+              hx-trigger="click, revealed once delay:150ms"
+              hx-target="#cargar-mas-estados"
+              hx-swap="outerHTML"
+              class="text-xs text-verde hover:text-verde-prof font-semibold">
+        Cargar siguientes
+      </button>
+    </td>
+  </tr>
+{% endif %}

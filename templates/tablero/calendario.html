@@ -1,0 +1,695 @@
+{% extends "base.html" %}
+{% load humanize %}
+{% block title %}Calendario y Agenda · Impulso{% endblock %}
+{% block content %}
+
+<div class="lg:-my-3 lg:h-[calc(100vh-5.25rem)] lg:flex lg:flex-col">
+
+  <!-- BARRA SUPERIOR COMPACTA (Título + Navegación + Selector móvil + KPIs) -->
+  <header class="mb-2.5 lg:mb-3 flex flex-wrap items-center justify-between gap-2 shrink-0">
+    <div class="flex items-center justify-between w-full sm:w-auto gap-2">
+      <div class="flex items-center gap-2 min-w-0">
+        <h2 class="font-display font-bold text-lg sm:text-2xl text-slate-900 tracking-tight truncate">{{ cal.titulo_mes }}</h2>
+        <div class="flex items-center rounded-lg bg-white border border-slate-200 shadow-sm overflow-hidden shrink-0">
+          <a href="{% url 'tablero:calendario' %}?mes={{ cal.mes_anterior }}"
+             class="px-2 sm:px-2.5 py-1.5 hover:bg-slate-50 text-slate-600 text-xs font-semibold border-r border-slate-200 transition" title="Mes anterior">
+            ←
+          </a>
+          <a href="{% url 'tablero:calendario' %}"
+             class="px-2 sm:px-2.5 py-1.5 hover:bg-slate-50 text-slate-700 text-xs font-semibold border-r border-slate-200 transition">
+            Hoy
+          </a>
+          <a href="{% url 'tablero:calendario' %}?mes={{ cal.mes_siguiente }}"
+             class="px-2 sm:px-2.5 py-1.5 hover:bg-slate-50 text-slate-600 text-xs font-semibold transition" title="Mes siguiente">
+            →
+          </a>
+        </div>
+      </div>
+
+      <!-- Conmutador rápido en celular: Mes (estilo Google Calendar) vs Lista -->
+      <div class="lg:hidden inline-flex rounded-lg bg-slate-100 p-0.5 border border-slate-200 text-[11px] font-semibold shrink-0">
+        <button type="button" id="btn-vista-mes" onclick="cambiarVistaCalMovil('mes')"
+                class="px-2.5 py-1 rounded-md bg-white text-slate-900 shadow-sm transition">
+          Mes
+        </button>
+        <button type="button" id="btn-vista-lista" onclick="cambiarVistaCalMovil('lista')"
+                class="px-2.5 py-1 rounded-md text-slate-500 transition">
+          Lista
+        </button>
+      </div>
+    </div>
+
+    <!-- Píldoras compactas de resumen mensual -->
+    <div class="flex flex-wrap items-center gap-1.5 text-[11px] sm:text-xs num">
+      <span class="inline-flex items-center gap-1 px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-lg bg-blue-50 border border-blue-200 text-blue-800 font-medium">
+        Listos: <strong class="font-bold">{{ listos_cobrar|length }}</strong>
+      </span>
+      <span class="inline-flex items-center gap-1 px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 font-medium">
+        Promesas: <strong class="font-bold">{{ cal.cant_promesas_mes }}</strong>
+      </span>
+      <span class="inline-flex items-center gap-1 px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-lg bg-white border border-slate-200 text-slate-600 font-medium shadow-sm">
+        Por cobrar:
+        <strong class="text-slate-900 font-bold">ARS {{ cal.pendiente_mes.ARS|floatformat:0|intcomma }}</strong>
+        <span class="text-slate-300">·</span>
+        <strong class="text-slate-900 font-bold">USD {{ cal.pendiente_mes.USD|floatformat:2|intcomma }}</strong>
+      </span>
+    </div>
+  </header>
+
+  <!-- ==================== VISTA ESCRITORIO: ENTRA 100% EN PANTALLA SIN SCROLL EXTERNO ==================== -->
+  <div class="hidden lg:grid lg:grid-cols-12 gap-4 flex-1 min-h-0">
+
+    <!-- Grilla 7 días auto-ajustada al alto del viewport -->
+    <div class="lg:col-span-8 bg-white border border-slate-200/90 rounded-xl overflow-hidden shadow-sm flex flex-col min-h-0">
+      <div class="grid grid-cols-7 bg-slate-50 border-b border-slate-200 text-[10px] font-semibold uppercase tracking-wider text-slate-500 text-center shrink-0">
+        <div class="py-1.5 {% if cal.hoy_weekday == 0 %}text-verde font-bold{% endif %}">Lun</div>
+        <div class="py-1.5 {% if cal.hoy_weekday == 1 %}text-verde font-bold{% endif %}">Mar</div>
+        <div class="py-1.5 {% if cal.hoy_weekday == 2 %}text-verde font-bold{% endif %}">Mié</div>
+        <div class="py-1.5 {% if cal.hoy_weekday == 3 %}text-verde font-bold{% endif %}">Jue</div>
+        <div class="py-1.5 {% if cal.hoy_weekday == 4 %}text-verde font-bold{% endif %}">Vie</div>
+        <div class="py-1.5 {% if cal.hoy_weekday == 5 %}text-verde font-bold{% endif %}">Sáb</div>
+        <div class="py-1.5 {% if cal.hoy_weekday == 6 %}text-verde font-bold{% endif %}">Dom</div>
+      </div>
+
+      <div class="grid flex-1 min-h-0 divide-y divide-slate-200"
+           style="grid-template-rows: repeat({{ cal.semanas|length }}, minmax(0, 1fr));">
+        {% for semana in cal.semanas %}
+          <div class="grid grid-cols-7 divide-x divide-slate-200 min-h-0">
+            {% for d in semana %}
+              <a href="{% url 'tablero:calendario' %}?mes={{ cal.clave_mes }}&dia={{ d.fecha|date:'Y-m-d' }}"
+                 class="p-1.5 flex flex-col min-h-0 overflow-hidden transition-colors
+                        {% if not d.en_mes %}bg-slate-50/60 text-slate-300
+                        {% elif d.es_seleccionado %}bg-emerald-50/40 ring-2 ring-inset ring-verde
+                        {% else %}bg-white hover:bg-slate-50/80{% endif %}">
+                <div class="flex items-center justify-between mb-1 shrink-0">
+                  <span class="inline-flex items-center justify-center w-5 h-5 rounded-full text-[11px] font-semibold num leading-none
+                               {% if d.es_hoy %}bg-verde text-white
+                               {% elif d.en_mes %}text-slate-700
+                               {% else %}text-slate-300{% endif %}">
+                    {{ d.fecha.day }}
+                  </span>
+                  {% if d.eventos|length > 2 %}
+                    <span class="text-[10px] font-semibold text-slate-400 num">+{{ d.eventos|length|add:"-2" }}</span>
+                  {% elif d.eventos %}
+                    <span class="text-[10px] font-medium text-slate-400 num">{{ d.eventos|length }}</span>
+                  {% endif %}
+                </div>
+
+                <div class="space-y-0.5 overflow-hidden">
+                  {% for ev in d.eventos|slice:":2" %}
+                    <div class="px-1.5 py-0.5 rounded text-[10px] leading-tight font-medium truncate
+                      {% if not ev.pendiente %}bg-emerald-50 text-emerald-800 border border-emerald-200/60
+                      {% elif ev.cuota.listo_para_cobrar %}bg-blue-600 text-white font-bold
+                      {% elif ev.vence_hoy %}bg-coral text-slate-950 font-bold
+                      {% elif ev.es_promesa %}bg-amber-300 text-amber-950 border border-amber-400 font-semibold
+                      {% elif ev.estado == 'VENCIDO' or ev.estado == 'PARCIAL_VENCIDO' %}bg-rose-600 text-white font-bold
+                      {% elif ev.estado == 'PARCIAL' %}bg-purple-100 text-purple-900 border border-purple-200 font-semibold
+                      {% else %}bg-slate-100 text-slate-700 border border-slate-200/90{% endif %}">
+                      {% if not ev.pendiente %}✓ {% elif ev.cuota.listo_para_cobrar %}$ {% elif ev.vence_hoy %}● {% elif ev.es_promesa %}⏱ {% elif ev.estado == 'VENCIDO' or ev.estado == 'PARCIAL_VENCIDO' %}! {% elif ev.estado == 'PARCIAL' %}½ {% endif %}{{ ev.cuota.prestamo.cliente.apellido }}
+                    </div>
+                  {% endfor %}
+                </div>
+              </a>
+            {% endfor %}
+          </div>
+        {% endfor %}
+      </div>
+
+      <!-- Leyenda compacta al pie en escritorio -->
+      <div class="px-3 py-1.5 bg-slate-50/80 border-t border-slate-200 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-slate-600 shrink-0">
+        <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-emerald-50 border border-emerald-300"></span> Pagada (✓)</span>
+        <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-slate-100 border border-slate-300"></span> Pendiente</span>
+        <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-coral"></span> Vence hoy (●)</span>
+        <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-rose-600"></span> Vencida (!)</span>
+        <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-blue-600"></span> Listo ($)</span>
+        <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-amber-300 border border-amber-400"></span> Promesa (⏱)</span>
+        <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-purple-100 border border-purple-300"></span> Parcial (½)</span>
+      </div>
+    </div>
+
+    <!-- Columna derecha (con scroll propio interno): Confirmados + Detalle del día elegido -->
+    <aside class="lg:col-span-4 flex flex-col gap-3 min-h-0">
+
+      {% if listos_cobrar %}
+      <section class="bg-emerald-50/60 border border-emerald-200 rounded-xl overflow-hidden shadow-sm shrink-0 max-h-44 flex flex-col">
+        <div class="px-3.5 py-2 bg-emerald-100/70 border-b border-emerald-200 shrink-0">
+          <h3 class="text-[11px] font-semibold text-emerald-900 flex items-center gap-1.5">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>
+            Confirmaron efectivo listo ({{ listos_cobrar|length }})
+          </h3>
+        </div>
+        <div class="divide-y divide-emerald-200/60 bg-white overflow-y-auto">
+          {% for c in listos_cobrar %}
+            <div class="px-3.5 py-2 flex items-center justify-between gap-2 text-xs">
+              <div class="min-w-0">
+                <a href="{% url 'tablero:ficha_cliente' c.prestamo.cliente_id %}" class="font-semibold text-slate-900 hover:text-verde truncate block">
+                  {{ c.prestamo.cliente.nombre_completo }}
+                </a>
+                <p class="text-[10px] text-slate-500 num">Cuota {{ c.numero }} · {{ c.prestamo.moneda }} {{ c.saldo|floatformat:0|intcomma }}</p>
+              </div>
+              <button type="button"
+                      data-cobrar-cuota="{{ c.id|unlocalize }}"
+                      data-cliente="{{ c.prestamo.cliente.nombre_completo }}"
+                      data-detalle="#{{ c.prestamo.id_legacy|default:c.prestamo_id|unlocalize }} · Cuota {{ c.numero }} · Vence {{ c.fecha_vencimiento|date:'d/m/Y' }}"
+                      data-moneda="{{ c.prestamo.moneda }}"
+                      data-saldo="{{ c.saldo|stringformat:'.2f' }}"
+                      class="shrink-0 px-2.5 py-1 rounded-md bg-verde hover:bg-verde-prof text-white text-[11px] font-semibold shadow-sm transition">
+                Cobrar
+              </button>
+            </div>
+          {% endfor %}
+        </div>
+      </section>
+      {% endif %}
+
+      <div class="bg-white border border-slate-200/90 rounded-xl overflow-hidden shadow-sm flex-1 flex flex-col min-h-0">
+        <div class="px-4 py-2.5 bg-slate-50/80 border-b border-slate-200 flex items-center justify-between shrink-0">
+          <div>
+            <p class="text-[10px] uppercase tracking-wider font-semibold text-slate-400">Detalle del día</p>
+            <h3 class="font-display font-bold text-sm text-slate-900 num">{{ cal.dia_seleccionado|date:"d/m/Y" }}</h3>
+          </div>
+          <span class="px-2 py-0.5 rounded-md bg-slate-200/70 text-slate-700 text-[11px] font-semibold num">
+            {{ cal.eventos_dia_sel|length }} item{{ cal.eventos_dia_sel|length|pluralize }}
+          </span>
+        </div>
+
+        <div class="divide-y divide-slate-100 flex-1 overflow-y-auto">
+          {% for ev in cal.eventos_dia_sel %}
+            {% with c=ev.cuota %}
+            <div class="p-3.5 space-y-2 text-xs">
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <a href="{% url 'tablero:ficha_cliente' c.prestamo.cliente_id %}" class="font-semibold text-sm text-slate-900 hover:text-verde truncate block">
+                    {{ c.prestamo.cliente.nombre_completo }}
+                  </a>
+                  <p class="text-[11px] text-slate-500 num mt-0.5">
+                    #{{ c.prestamo.id_legacy|default:c.prestamo_id|unlocalize }} · Cuota {{ c.numero }} · Vence {{ c.fecha_vencimiento|date:"d/m/Y" }}
+                  </p>
+                  {% if c.fecha_promesa %}
+                    <p class="text-[11px] text-amber-700 font-medium mt-0.5 num">
+                      Promesa: {{ c.fecha_promesa|date:"d/m/Y" }}{% if c.nota_promesa %} ({{ c.nota_promesa }}){% endif %}
+                    </p>
+                  {% endif %}
+                </div>
+                <div class="text-right shrink-0">
+                  <p class="font-display font-bold text-sm text-slate-900 num">
+                    {{ c.prestamo.moneda }} {% if ev.pendiente %}{{ c.saldo|floatformat:2|intcomma }}{% else %}{{ c.importe|floatformat:2|intcomma }}{% endif %}
+                  </p>
+                  {% include "tablero/_badge_estado_cuota.html" with c=c %}
+                </div>
+              </div>
+
+              {% if ev.pendiente %}
+                <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
+                  <form method="post" action="{% url 'tablero:alternar_listo_cuota' c.id %}" class="inline">
+                    {% csrf_token %}
+                    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                    <button type="submit"
+                            class="px-2 py-1 rounded-md text-[11px] font-semibold border transition
+                                   {% if c.listo_para_cobrar %}bg-emerald-600 text-white border-emerald-600{% else %}bg-white hover:bg-slate-50 text-slate-700 border-slate-200{% endif %}">
+                      {% if c.listo_para_cobrar %}✓ Listo{% else %}Marcar listo{% endif %}
+                    </button>
+                  </form>
+
+                  <button type="button" onclick="pedirPromesaCuota('form-prom-pc-{{ c.id|unlocalize }}', '{% if c.fecha_promesa %}{{ c.fecha_promesa|date:'Y-m-d' }}{% else %}{{ cal.hoy_iso }}{% endif %}', '{{ c.nota_promesa|escapejs }}')"
+                          class="px-2 py-1 rounded-md bg-white hover:bg-amber-50 text-amber-700 border border-amber-200 text-[11px] font-semibold transition">
+                    Promesa
+                  </button>
+                  <form id="form-prom-pc-{{ c.id|unlocalize }}" method="post" action="{% url 'tablero:guardar_promesa_cuota' c.id %}" class="hidden">
+                    {% csrf_token %}
+                    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                    <input type="hidden" name="fecha_promesa" value="">
+                    <input type="hidden" name="nota_promesa" value="">
+                  </form>
+
+                  <button type="button"
+                          data-cobrar-cuota="{{ c.id|unlocalize }}"
+                          data-cliente="{{ c.prestamo.cliente.nombre_completo }}"
+                          data-detalle="#{{ c.prestamo.id_legacy|default:c.prestamo_id|unlocalize }} · Cuota {{ c.numero }} · Vence {{ c.fecha_vencimiento|date:'d/m/Y' }}"
+                          data-moneda="{{ c.prestamo.moneda }}"
+                          data-saldo="{{ c.saldo|stringformat:'.2f' }}"
+                          class="ml-auto px-2.5 py-1 rounded-md bg-verde hover:bg-verde-prof text-white text-[11px] font-semibold shadow-sm transition">
+                    Cobrar
+                  </button>
+                </div>
+              {% endif %}
+            </div>
+            {% endwith %}
+          {% empty %}
+            <div class="p-8 text-center text-xs text-slate-400">
+              Sin vencimientos ni promesas el {{ cal.dia_seleccionado|date:"d/m/Y" }}.
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- ==================== VISTA CELULAR: GRILLA MENSUAL ESTILO GOOGLE CALENDAR + BOTTOM SHEET ==================== -->
+  <div class="lg:hidden space-y-3">
+    {% if listos_cobrar %}
+    <section class="bg-emerald-50/60 border border-emerald-200 rounded-xl overflow-hidden shadow-sm">
+      <div class="px-3.5 py-2 bg-emerald-100/70 border-b border-emerald-200">
+        <h3 class="text-xs font-semibold text-emerald-900">Confirmaron efectivo listo ({{ listos_cobrar|length }})</h3>
+      </div>
+      <div class="divide-y divide-emerald-200/60 bg-white">
+        {% for c in listos_cobrar %}
+          <div class="p-3 flex items-center justify-between gap-2 text-xs">
+            <div class="min-w-0">
+              <a href="{% url 'tablero:ficha_cliente' c.prestamo.cliente_id %}" class="font-semibold text-slate-900 truncate block">{{ c.prestamo.cliente.nombre_completo }}</a>
+              <span class="text-[11px] text-slate-500 num">Cuota {{ c.numero }} · {{ c.prestamo.moneda }} {{ c.saldo|floatformat:0|intcomma }}</span>
+            </div>
+            <button type="button"
+                    data-cobrar-cuota="{{ c.id|unlocalize }}"
+                    data-cliente="{{ c.prestamo.cliente.nombre_completo }}"
+                    data-detalle="#{{ c.prestamo.id_legacy|default:c.prestamo_id|unlocalize }} · Cuota {{ c.numero }} · Vence {{ c.fecha_vencimiento|date:'d/m/Y' }}"
+                    data-moneda="{{ c.prestamo.moneda }}"
+                    data-saldo="{{ c.saldo|stringformat:'.2f' }}"
+                    class="shrink-0 px-3 py-1.5 rounded-md bg-verde text-white text-[11px] font-semibold">
+              Cobrar
+            </button>
+          </div>
+        {% endfor %}
+      </div>
+    </section>
+    {% endif %}
+
+    <!-- 1) MODO MES (Por defecto: Grilla 7 columnas estilo Google Calendar con swipe entre meses) -->
+    <div id="vista-cal-mes" class="-mx-3 sm:mx-0 bg-white border-y sm:border sm:rounded-xl border-slate-200 overflow-hidden shadow-sm select-none"
+         style="touch-action: pan-y;">
+      <!-- Encabezado lun..dom compacto -->
+      <div class="grid grid-cols-7 border-b border-slate-200 bg-slate-50/80 text-[11px] font-medium text-slate-500 text-center py-1.5">
+        <div class="{% if cal.hoy_weekday == 0 %}text-verde font-bold{% endif %}">lun</div>
+        <div class="{% if cal.hoy_weekday == 1 %}text-verde font-bold{% endif %}">mar</div>
+        <div class="{% if cal.hoy_weekday == 2 %}text-verde font-bold{% endif %}">mié</div>
+        <div class="{% if cal.hoy_weekday == 3 %}text-verde font-bold{% endif %}">jue</div>
+        <div class="{% if cal.hoy_weekday == 4 %}text-verde font-bold{% endif %}">vie</div>
+        <div class="{% if cal.hoy_weekday == 5 %}text-verde font-bold{% endif %}">sáb</div>
+        <div class="{% if cal.hoy_weekday == 6 %}text-verde font-bold{% endif %}">dom</div>
+      </div>
+
+      <!-- Filas semanales de altura uniforme ocupando la pantalla móvil -->
+      <div id="grilla-cal-dias" class="grid divide-y divide-slate-200/90 h-[calc(100dvh-14.5rem)] min-h-[450px] max-h-[680px] will-change-transform"
+           style="grid-template-rows: repeat({{ cal.semanas|length }}, minmax(0, 1fr));">
+        {% for semana in cal.semanas %}
+          <div class="grid grid-cols-7 divide-x divide-slate-200/80 min-h-0">
+            {% for d in semana %}
+              <button type="button"
+                      onclick="abrirSheetDia('{{ d.fecha|date:'Y-m-d' }}')"
+                      class="p-[3px] pt-1 flex flex-col items-stretch text-left min-h-0 overflow-hidden focus:outline-none active:bg-slate-100/80 transition-colors
+                             {% if not d.en_mes %}bg-slate-50/50 opacity-45{% else %}bg-white{% endif %}">
+                <!-- Número de día centrado arriba (píldora destacada si es hoy, igual a Google Calendar) -->
+                <div class="flex justify-center mb-1 shrink-0">
+                  <span class="inline-flex items-center justify-center min-w-[22px] h-[20px] px-1.5 rounded-full text-[11px] font-semibold num leading-none
+                               {% if d.es_hoy %}bg-verde text-white shadow-sm
+                               {% elif d.en_mes %}text-slate-800
+                               {% else %}text-slate-400{% endif %}">
+                    {{ d.fecha.day }}
+                  </span>
+                </div>
+
+                <!-- Etiquetas apiladas estilo Google Calendar -->
+                <div class="space-y-[2px] overflow-hidden w-full">
+                  {% for ev in d.eventos|slice:":3" %}
+                    <div class="px-1 py-[2px] rounded-[3px] text-[9.5px] leading-[1.15] font-semibold truncate w-full
+                      {% if not ev.pendiente %}bg-emerald-50 text-emerald-800 border border-emerald-200/60
+                      {% elif ev.cuota.listo_para_cobrar %}bg-blue-600 text-white font-bold
+                      {% elif ev.vence_hoy %}bg-coral text-slate-950 font-bold
+                      {% elif ev.es_promesa %}bg-amber-300 text-amber-950 border border-amber-400 font-semibold
+                      {% elif ev.estado == 'VENCIDO' or ev.estado == 'PARCIAL_VENCIDO' %}bg-rose-600 text-white font-bold
+                      {% elif ev.estado == 'PARCIAL' %}bg-purple-100 text-purple-900 border border-purple-200 font-semibold
+                      {% else %}bg-slate-100 text-slate-700 border border-slate-200/90{% endif %}">
+                      {% if not ev.pendiente %}✓ {% elif ev.cuota.listo_para_cobrar %}$ {% elif ev.vence_hoy %}● {% elif ev.es_promesa %}⏱ {% elif ev.estado == 'VENCIDO' or ev.estado == 'PARCIAL_VENCIDO' %}! {% elif ev.estado == 'PARCIAL' %}½ {% endif %}{{ ev.cuota.prestamo.cliente.apellido }}
+                    </div>
+                  {% endfor %}
+                  {% if d.eventos|length > 3 %}
+                    <div class="text-[9px] leading-none font-bold text-slate-500 text-center pt-0.5 num">
+                      +{{ d.eventos|length|add:"-3" }} más
+                    </div>
+                  {% endif %}
+                </div>
+              </button>
+            {% endfor %}
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- LEYENDA VISUAL UNIFICADA DE ESTADOS -->
+    <div class="mt-2.5 px-3 py-2 bg-white border border-slate-200 rounded-lg shadow-sm flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-slate-600">
+      <span class="font-bold text-slate-700 mr-1 text-[10px] uppercase tracking-wider">Estados:</span>
+      <span class="inline-flex items-center gap-1.5">
+        <span class="w-3.5 h-3 rounded bg-emerald-50 border border-emerald-300 flex items-center justify-center text-[9px] text-emerald-800 font-bold">✓</span> Pagada
+      </span>
+      <span class="inline-flex items-center gap-1.5">
+        <span class="w-3.5 h-3 rounded bg-slate-100 border border-slate-300"></span> Pendiente futura
+      </span>
+      <span class="inline-flex items-center gap-1.5">
+        <span class="w-3.5 h-3 rounded bg-coral text-slate-950 font-bold flex items-center justify-center text-[8px]">●</span> Vence hoy
+      </span>
+      <span class="inline-flex items-center gap-1.5">
+        <span class="w-3.5 h-3 rounded bg-rose-600 text-white font-bold flex items-center justify-center text-[8px]">!</span> Vencida
+      </span>
+      <span class="inline-flex items-center gap-1.5">
+        <span class="w-3.5 h-3 rounded bg-blue-600 text-white font-bold flex items-center justify-center text-[8px]">$</span> Listo ($)
+      </span>
+      <span class="inline-flex items-center gap-1.5">
+        <span class="w-3.5 h-3 rounded bg-amber-300 border border-amber-400 text-amber-950 font-bold flex items-center justify-center text-[8px]">⏱</span> Promesa
+      </span>
+      <span class="inline-flex items-center gap-1.5">
+        <span class="w-3.5 h-3 rounded bg-purple-100 border border-purple-300 text-purple-900 font-bold flex items-center justify-center text-[8px]">½</span> Parcial
+      </span>
+    </div>
+
+    <!-- Bottom Sheet deslizable al tocar cualquier casilla del calendario en el celular -->
+    <div id="modal-dia-movil" class="hidden fixed inset-0 z-[60]" role="dialog" aria-modal="true">
+      <div class="absolute inset-0 bg-slate-900/50 backdrop-blur-[1px]" onclick="cerrarSheetDia()"></div>
+      <div class="absolute inset-x-0 bottom-0 bg-white rounded-t-2xl shadow-2xl border-t border-slate-200 max-h-[80dvh] flex flex-col overflow-hidden"
+           style="padding-bottom: env(safe-area-inset-bottom, 0px);">
+        <div class="w-10 h-1 rounded-full bg-slate-300 mx-auto mt-2.5 mb-1 shrink-0"></div>
+        {% for semana in cal.semanas %}
+          {% for d in semana %}
+            <div data-sheet-dia="{{ d.fecha|date:'Y-m-d' }}" class="hidden flex-col min-h-0 max-h-[75dvh]">
+              <div class="px-4 py-2.5 border-b border-slate-200 flex items-center justify-between shrink-0">
+                <div>
+                  <p class="text-[10px] uppercase tracking-wider font-semibold text-slate-400">
+                    {% if d.es_hoy %}Hoy{% else %}Detalle del día{% endif %}
+                  </p>
+                  <h3 class="font-display font-bold text-base text-slate-900 num">{{ d.fecha|date:"d/m/Y" }}</h3>
+                </div>
+                <div class="flex items-center gap-2">
+                  <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-xs font-semibold num">
+                    {{ d.eventos|length }} mov.
+                  </span>
+                  <button type="button" onclick="cerrarSheetDia()"
+                          class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600 font-bold text-sm">
+                    ✕
+                  </button>
+                </div>
+              </div>
+
+              <div class="divide-y divide-slate-100 overflow-y-auto">
+                {% for ev in d.eventos %}
+                  {% with c=ev.cuota %}
+                  <div class="p-4 space-y-2.5 text-xs">
+                    <div class="flex items-start justify-between gap-2">
+                      <div class="min-w-0">
+                        <a href="{% url 'tablero:ficha_cliente' c.prestamo.cliente_id %}" class="font-semibold text-sm text-slate-900 truncate block">
+                          {{ c.prestamo.cliente.nombre_completo }}
+                        </a>
+                        <p class="text-[11px] text-slate-500 num mt-0.5">
+                          #{{ c.prestamo.id_legacy|default:c.prestamo_id|unlocalize }} · Cuota {{ c.numero }} ·
+                          {% if ev.es_promesa %}
+                            <span class="text-amber-700 font-semibold">Promesa de pago</span> (vencía {{ c.fecha_vencimiento|date:"d/m" }})
+                          {% else %}
+                            {{ c.leyenda_dias }}
+                          {% endif %}
+                        </p>
+                        {% if c.nota_promesa %}
+                          <p class="text-[11px] text-amber-700 italic mt-0.5">"{{ c.nota_promesa }}"</p>
+                        {% endif %}
+                      </div>
+                      <div class="text-right shrink-0">
+                        <p class="font-display font-bold text-sm text-slate-900 num">
+                          {{ c.prestamo.moneda }} {% if ev.pendiente %}{{ c.saldo|floatformat:0|intcomma }}{% else %}{{ c.importe|floatformat:0|intcomma }}{% endif %}
+                        </p>
+                        {% include "tablero/_badge_estado_cuota.html" with c=c %}
+                      </div>
+                    </div>
+
+                    {% if ev.pendiente %}
+                      <div class="flex items-center gap-2 pt-0.5">
+                        <form method="post" action="{% url 'tablero:alternar_listo_cuota' c.id %}" class="inline">
+                          {% csrf_token %}
+                          <input type="hidden" name="next" value="{% url 'tablero:calendario' %}?mes={{ cal.clave_mes }}&dia={{ d.fecha|date:'Y-m-d' }}">
+                          <button type="submit"
+                                  class="px-2.5 py-1.5 rounded-md text-[11px] font-semibold border
+                                         {% if c.listo_para_cobrar %}bg-emerald-600 text-white border-emerald-600{% else %}bg-white text-slate-700 border-slate-200{% endif %}">
+                            {% if c.listo_para_cobrar %}✓ Listo{% else %}Listo{% endif %}
+                          </button>
+                        </form>
+
+                        <button type="button" onclick="pedirPromesaCuota('form-prom-sheet-{{ d.fecha|date:'Ymd' }}-{{ c.id|unlocalize }}', '{% if c.fecha_promesa %}{{ c.fecha_promesa|date:'Y-m-d' }}{% else %}{{ cal.hoy_iso }}{% endif %}', '{{ c.nota_promesa|escapejs }}')"
+                                class="px-2.5 py-1.5 rounded-md bg-white text-amber-700 border border-amber-200 text-[11px] font-semibold">
+                          Promesa
+                        </button>
+                        <form id="form-prom-sheet-{{ d.fecha|date:'Ymd' }}-{{ c.id|unlocalize }}" method="post" action="{% url 'tablero:guardar_promesa_cuota' c.id %}" class="hidden">
+                          {% csrf_token %}
+                          <input type="hidden" name="next" value="{% url 'tablero:calendario' %}?mes={{ cal.clave_mes }}&dia={{ d.fecha|date:'Y-m-d' }}">
+                          <input type="hidden" name="fecha_promesa" value="">
+                          <input type="hidden" name="nota_promesa" value="">
+                        </form>
+
+                        <button type="button"
+                                data-cobrar-cuota="{{ c.id|unlocalize }}"
+                                data-cliente="{{ c.prestamo.cliente.nombre_completo }}"
+                                data-detalle="#{{ c.prestamo.id_legacy|default:c.prestamo_id|unlocalize }} · Cuota {{ c.numero }} · Vence {{ c.fecha_vencimiento|date:'d/m/Y' }}"
+                                data-moneda="{{ c.prestamo.moneda }}"
+                                data-saldo="{{ c.saldo|stringformat:'.2f' }}"
+                                class="ml-auto px-3.5 py-1.5 rounded-md bg-verde text-white text-[11px] font-semibold shadow-sm">
+                          Cobrar
+                        </button>
+                      </div>
+                    {% endif %}
+                  </div>
+                  {% endwith %}
+                {% empty %}
+                  <div class="p-8 text-center text-xs text-slate-400">
+                    Sin vencimientos ni promesas para este día.
+                  </div>
+                {% endfor %}
+              </div>
+            </div>
+          {% endfor %}
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- 2) MODO LISTA SECUNDARIO (Agenda día por día, oculto por defecto) -->
+    <div id="vista-cal-lista" class="hidden space-y-3">
+      {% for dia in cal.dias_con_actividad %}
+        <section class="bg-white border {% if dia.es_hoy %}border-verde ring-1 ring-verde/20{% else %}border-slate-200/80{% endif %} rounded-xl overflow-hidden shadow-sm">
+          <div class="px-4 py-2 {% if dia.es_hoy %}bg-emerald-50/70{% else %}bg-slate-50/80{% endif %} border-b border-slate-200/80 flex items-center justify-between">
+            <span class="font-display font-bold text-xs text-slate-900 num">
+              {{ dia.fecha|date:"d/m/Y" }} {% if dia.es_hoy %}· HOY{% endif %}
+            </span>
+            <span class="text-[11px] font-medium text-slate-500 num">{{ dia.eventos|length }} mov.</span>
+          </div>
+          <div class="divide-y divide-slate-100">
+            {% for ev in dia.eventos %}
+              {% with c=ev.cuota %}
+              <div class="p-3.5 space-y-2 text-xs">
+                <div class="flex items-start justify-between gap-2">
+                  <div class="min-w-0">
+                    <a href="{% url 'tablero:ficha_cliente' c.prestamo.cliente_id %}" class="font-semibold text-sm text-slate-900 truncate block">
+                      {{ c.prestamo.cliente.nombre_completo }}
+                    </a>
+                    <p class="text-[11px] text-slate-500 num">
+                      Cuota {{ c.numero }} · {% if ev.es_promesa %}<span class="text-amber-700 font-semibold">Promesa de pago</span> (vencía {{ c.fecha_vencimiento|date:"d/m" }}){% else %}{{ c.leyenda_dias }}{% endif %}
+                    </p>
+                    {% if c.nota_promesa %}
+                      <p class="text-[11px] text-amber-700 italic">"{{ c.nota_promesa }}"</p>
+                    {% endif %}
+                  </div>
+                  <div class="text-right shrink-0">
+                    <p class="font-display font-bold text-sm text-slate-900 num">
+                      {{ c.prestamo.moneda }} {% if ev.pendiente %}{{ c.saldo|floatformat:0|intcomma }}{% else %}{{ c.importe|floatformat:0|intcomma }}{% endif %}
+                    </p>
+                    {% include "tablero/_badge_estado_cuota.html" with c=c %}
+                  </div>
+                </div>
+
+                {% if ev.pendiente %}
+                  <div class="flex items-center gap-2 pt-0.5">
+                    <form method="post" action="{% url 'tablero:alternar_listo_cuota' c.id %}" class="inline">
+                      {% csrf_token %}
+                      <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                      <button type="submit"
+                              class="px-2.5 py-1.5 rounded-md text-[11px] font-semibold border
+                                     {% if c.listo_para_cobrar %}bg-emerald-600 text-white border-emerald-600{% else %}bg-white text-slate-700 border-slate-200{% endif %}">
+                        {% if c.listo_para_cobrar %}✓ Listo{% else %}Listo{% endif %}
+                      </button>
+                    </form>
+
+                    <button type="button" onclick="pedirPromesaCuota('form-prom-mob-{{ c.id|unlocalize }}', '{% if c.fecha_promesa %}{{ c.fecha_promesa|date:'Y-m-d' }}{% else %}{{ cal.hoy_iso }}{% endif %}', '{{ c.nota_promesa|escapejs }}')"
+                            class="px-2.5 py-1.5 rounded-md bg-white text-amber-700 border border-amber-200 text-[11px] font-semibold">
+                      Promesa
+                    </button>
+                    <form id="form-prom-mob-{{ c.id|unlocalize }}" method="post" action="{% url 'tablero:guardar_promesa_cuota' c.id %}" class="hidden">
+                      {% csrf_token %}
+                      <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                      <input type="hidden" name="fecha_promesa" value="">
+                      <input type="hidden" name="nota_promesa" value="">
+                    </form>
+
+                    <button type="button"
+                            data-cobrar-cuota="{{ c.id|unlocalize }}"
+                            data-cliente="{{ c.prestamo.cliente.nombre_completo }}"
+                            data-detalle="#{{ c.prestamo.id_legacy|default:c.prestamo_id|unlocalize }} · Cuota {{ c.numero }} · Vence {{ c.fecha_vencimiento|date:'d/m/Y' }}"
+                            data-moneda="{{ c.prestamo.moneda }}"
+                            data-saldo="{{ c.saldo|stringformat:'.2f' }}"
+                            class="ml-auto px-3.5 py-1.5 rounded-md bg-verde text-white text-[11px] font-semibold shadow-sm">
+                      Cobrar
+                    </button>
+                  </div>
+                {% endif %}
+              </div>
+              {% endwith %}
+            {% endfor %}
+          </div>
+        </section>
+      {% empty %}
+        <div class="bg-white border border-slate-200/80 rounded-xl p-8 text-center text-xs text-slate-400">
+          No hay cuotas ni promesas registradas en {{ cal.titulo_mes }}.
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+
+</div>
+
+<script>
+  function pedirPromesaCuota(formId, fechaSugerida, notaActual) {
+    const f = prompt('Fecha prometida de pago (formato AAAA-MM-DD, o dejá vacío para borrar la promesa):', fechaSugerida);
+    if (f === null) return;
+    let n = '';
+    if (f.trim() !== '') {
+      const respNota = prompt('Nota corta opcional (ej: cobra el viernes):', notaActual || '');
+      if (respNota === null) return;
+      n = respNota;
+    }
+    const form = document.getElementById(formId);
+    form.fecha_promesa.value = f.trim();
+    form.nota_promesa.value = n.trim();
+    form.submit();
+  }
+
+  let bloqueoClickHasta = 0;
+
+  function abrirSheetDia(fechaIso) {
+    if (Date.now() < bloqueoClickHasta) return;
+    const modal = document.getElementById('modal-dia-movil');
+    if (!modal) return;
+    modal.querySelectorAll('[data-sheet-dia]').forEach(function (el) {
+      if (el.getAttribute('data-sheet-dia') === fechaIso) {
+        el.classList.remove('hidden');
+        el.classList.add('flex');
+      } else {
+        el.classList.add('hidden');
+        el.classList.remove('flex');
+      }
+    });
+    modal.classList.remove('hidden');
+  }
+
+  // Gesto táctil (swipe horizontal) en calendario móvil para pasar al mes siguiente / anterior
+  (function configurarSwipeCalendario() {
+    const urlMesAnterior = "{% url 'tablero:calendario' %}?mes={{ cal.mes_anterior }}";
+    const urlMesSiguiente = "{% url 'tablero:calendario' %}?mes={{ cal.mes_siguiente }}";
+    const contenedor = document.getElementById('vista-cal-mes');
+    const grilla = document.getElementById('grilla-cal-dias');
+    if (!contenedor || !grilla) return;
+
+    let startX = 0;
+    let startY = 0;
+    let startTime = 0;
+    let lastDx = 0;
+    let modoSwipe = null; // null | 'horizontal' | 'vertical'
+    let navegando = false;
+
+    contenedor.addEventListener('touchstart', function (e) {
+      if (navegando || e.touches.length !== 1) return;
+      const t = e.touches[0];
+      startX = t.clientX;
+      startY = t.clientY;
+      startTime = Date.now();
+      lastDx = 0;
+      modoSwipe = null;
+      grilla.style.transition = 'none';
+    }, { passive: true });
+
+    contenedor.addEventListener('touchmove', function (e) {
+      if (navegando || e.touches.length !== 1) return;
+      const t = e.touches[0];
+      const dx = t.clientX - startX;
+      const dy = t.clientY - startY;
+
+      if (modoSwipe === null) {
+        if (Math.abs(dx) < 12 && Math.abs(dy) < 12) return;
+        modoSwipe = Math.abs(dx) > Math.abs(dy) * 1.15 ? 'horizontal' : 'vertical';
+      }
+
+      if (modoSwipe === 'horizontal') {
+        lastDx = dx;
+        const desplazamiento = Math.max(-140, Math.min(140, dx * 0.45));
+        const opacidad = Math.max(0.55, 1 - Math.abs(dx) / 420);
+        grilla.style.transform = 'translateX(' + desplazamiento + 'px)';
+        grilla.style.opacity = String(opacidad);
+      }
+    }, { passive: true });
+
+    function finalizarSwipe() {
+      if (navegando) return;
+      if (modoSwipe !== 'horizontal') {
+        modoSwipe = null;
+        return;
+      }
+
+      const elapsed = Date.now() - startTime;
+      const superoUmbral = Math.abs(lastDx) >= 55 || (Math.abs(lastDx) >= 35 && elapsed < 260);
+      bloqueoClickHasta = Date.now() + 320;
+      modoSwipe = null;
+
+      if (superoUmbral) {
+        navegando = true;
+        const haciaSiguiente = lastDx < 0;
+        grilla.style.transition = 'transform 140ms ease-out, opacity 140ms ease-out';
+        grilla.style.transform = haciaSiguiente ? 'translateX(-32%)' : 'translateX(32%)';
+        grilla.style.opacity = '0';
+        setTimeout(function () {
+          window.location.href = haciaSiguiente ? urlMesSiguiente : urlMesAnterior;
+        }, 120);
+      } else {
+        grilla.style.transition = 'transform 180ms ease-out, opacity 180ms ease-out';
+        grilla.style.transform = 'translateX(0)';
+        grilla.style.opacity = '1';
+      }
+    }
+
+    contenedor.addEventListener('touchend', finalizarSwipe, { passive: true });
+    contenedor.addEventListener('touchcancel', finalizarSwipe, { passive: true });
+  })();
+
+  function cerrarSheetDia() {
+    const modal = document.getElementById('modal-dia-movil');
+    if (modal) modal.classList.add('hidden');
+  }
+
+  function cambiarVistaCalMovil(modo) {
+    const grilla = document.getElementById('vista-cal-mes');
+    const lista = document.getElementById('vista-cal-lista');
+    const btnMes = document.getElementById('btn-vista-mes');
+    const btnLista = document.getElementById('btn-vista-lista');
+    if (!grilla || !lista) return;
+    if (modo === 'lista') {
+      grilla.classList.add('hidden');
+      lista.classList.remove('hidden');
+      btnLista.className = 'px-2.5 py-1 rounded-md bg-white text-slate-900 shadow-sm transition';
+      btnMes.className = 'px-2.5 py-1 rounded-md text-slate-500 transition';
+    } else {
+      lista.classList.add('hidden');
+      grilla.classList.remove('hidden');
+      btnMes.className = 'px-2.5 py-1 rounded-md bg-white text-slate-900 shadow-sm transition';
+      btnLista.className = 'px-2.5 py-1 rounded-md text-slate-500 transition';
+    }
+  }
+
+  {% if cal.dia_explicito %}
+  document.addEventListener('DOMContentLoaded', function () {
+    if (window.innerWidth < 1024) {
+      abrirSheetDia('{{ cal.dia_seleccionado|date:"Y-m-d" }}');
+    }
+  });
+  {% endif %}
+</script>
+{% endblock %}

@@ -1,0 +1,137 @@
+{% extends "base.html" %}
+{% load humanize %}
+{% block title %}Resumen y Rentabilidad · Impulso{% endblock %}
+{% block content %}
+{% include "tablero/_tabs_cartera.html" %}
+
+<header class="mb-6 flex flex-wrap items-end justify-between gap-3">
+  <div>
+    <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Dirección y análisis financiero</p>
+    <h2 class="font-display font-bold text-2xl sm:text-3xl text-slate-900 tracking-tight mt-0.5">Resumen y Rentabilidad de Cartera</h2>
+    <p class="text-xs text-slate-500 mt-1 num">Corte consolidado al {{ hoy|date:"d/m/Y" }}</p>
+  </div>
+  <div class="flex gap-2">
+    <a href="{% url 'tablero:inicio' %}" class="px-3.5 py-2 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-semibold shadow-sm transition">
+      Ir a Cobranza de Hoy →
+    </a>
+    <a href="{% url 'tablero:exportar_respaldo_completo' %}" class="px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-semibold shadow-sm transition">
+      Exportar Excel Maestro
+    </a>
+  </div>
+</header>
+
+<div class="grid xl:grid-cols-12 gap-5">
+  <div class="xl:col-span-5 space-y-4">
+    <!-- Cajas KPI rápidas -->
+    <div class="grid grid-cols-2 gap-3">
+      <a href="{% url 'tablero:inicio' %}" class="bg-white border rounded-xl p-4 shadow-sm hover:bg-slate-50/70 transition
+                  {% if cant_vencidas %}border-rose-200{% else %}border-slate-200/80{% endif %}">
+        <div class="flex items-center justify-between">
+          <p class="text-xs font-medium text-slate-500">Cuotas vencidas</p>
+          <span class="w-2 h-2 rounded-full {% if cant_vencidas %}bg-rose-500{% else %}bg-emerald-500{% endif %}"></span>
+        </div>
+        <p class="font-display font-bold text-3xl mt-1.5 num {% if cant_vencidas %}text-rose-600{% else %}text-slate-900{% endif %}">{{ cant_vencidas }}</p>
+      </a>
+      <a href="{% url 'tablero:inicio' %}" class="bg-white border border-slate-200/80 rounded-xl p-4 shadow-sm hover:bg-slate-50/70 transition">
+        <div class="flex items-center justify-between">
+          <p class="text-xs font-medium text-slate-500">Vencen esta semana</p>
+          <span class="w-2 h-2 rounded-full {% if cant_semana %}bg-amber-500{% else %}bg-slate-300{% endif %}"></span>
+        </div>
+        <p class="font-display font-bold text-3xl mt-1.5 num {% if cant_semana %}text-amber-600{% else %}text-slate-900{% endif %}">{{ cant_semana }}</p>
+      </a>
+    </div>
+
+    {% include "tablero/_tabla_indicador.html" with titulo="Indicador — Todos" ind=ind_todos %}
+    {% include "tablero/_tabla_indicador.html" with titulo="Indicador — Activos" ind=ind_activos %}
+
+    <!-- Tabla Cuotas por Estado -->
+    <div class="bg-white border border-slate-200/80 rounded-xl overflow-hidden shadow-sm">
+      <div class="px-4 py-2.5 border-b border-slate-200/80 text-xs font-semibold text-slate-800">
+        Cuotas por Estado
+      </div>
+      <table class="w-full text-xs">
+        <tbody class="divide-y divide-slate-100 num">
+          <tr>
+            <td class="px-3.5 py-2 text-slate-600 flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>Pagado</td>
+            <td class="px-3.5 py-2 text-right font-semibold text-slate-800">{{ cuotas_por_estado.PAGADO }}</td>
+          </tr>
+          <tr>
+            <td class="px-3.5 py-2 text-slate-600 flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full bg-teal-500"></span>Pagado atrasado</td>
+            <td class="px-3.5 py-2 text-right font-semibold text-slate-800">{{ cuotas_por_estado.PAGADO_ATRASADO }}</td>
+          </tr>
+          <tr>
+            <td class="px-3.5 py-2 text-slate-600 flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>Parcial</td>
+            <td class="px-3.5 py-2 text-right font-semibold text-amber-700">{{ cuotas_por_estado.PARCIAL }}</td>
+          </tr>
+          <tr>
+            <td class="px-3.5 py-2 text-rose-600 font-medium flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>Vencido</td>
+            <td class="px-3.5 py-2 text-right font-bold text-rose-600">{{ cuotas_por_estado.VENCIDO }}</td>
+          </tr>
+          <tr>
+            <td class="px-3.5 py-2 text-slate-600 flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>Pendiente</td>
+            <td class="px-3.5 py-2 text-right font-semibold text-slate-700">{{ cuotas_por_estado.PENDIENTE }}</td>
+          </tr>
+          <tr class="bg-slate-50/90 font-semibold border-t border-slate-200/80">
+            <td class="px-3.5 py-2.5 text-slate-900">Total cuotas</td>
+            <td class="px-3.5 py-2.5 text-right text-slate-900">{{ cuotas_por_estado.TOTAL }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Gran Tabla Derecha: RESUMEN POR PERÍODO -->
+  <div class="xl:col-span-7 bg-white border border-slate-200/80 rounded-xl overflow-hidden shadow-sm flex flex-col">
+    <div class="px-4 py-2.5 border-b border-slate-200/80 text-xs font-semibold text-slate-800">
+      Resumen por Período — Cobranzas (Real), Proyección (Por Cobrar) y Préstamos Otorgados
+    </div>
+    <div class="overflow-x-auto max-h-[600px] overflow-y-auto flex-1">
+      <table class="w-full text-[11px] whitespace-nowrap">
+        <thead class="bg-slate-50/95 sticky top-0 z-10 text-slate-500 border-b border-slate-200">
+          <tr>
+            <th rowspan="2" class="px-3 py-2 text-left border-r border-slate-200 font-semibold text-slate-700">Período</th>
+            <th colspan="2" class="px-2 py-1.5 text-center text-emerald-700 border-r border-slate-200 font-semibold">Cobranzas (Real)</th>
+            <th colspan="2" class="px-2 py-1.5 text-center text-slate-700 border-r border-slate-200 font-semibold">Proyección (Por Cobrar)</th>
+            <th colspan="2" class="px-2 py-1.5 text-center text-slate-700 font-semibold">Préstamos Otorgados</th>
+          </tr>
+          <tr class="text-[10px] text-slate-400 border-t border-slate-200/70">
+            <th class="px-2 py-1 text-right font-medium">ARS</th>
+            <th class="px-2 py-1 text-right border-r border-slate-200 font-medium">USD</th>
+            <th class="px-2 py-1 text-right font-medium">ARS</th>
+            <th class="px-2 py-1 text-right border-r border-slate-200 font-medium">USD</th>
+            <th class="px-2 py-1 text-right font-medium">ARS</th>
+            <th class="px-2 py-1 text-right font-medium">USD</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100 num">
+          {% for f in resumen_periodos.filas %}
+            <tr class="{% if f.es_mes_actual %}bg-emerald-50/50 font-semibold text-slate-900{% else %}hover:bg-slate-50/80 text-slate-700{% endif %}">
+              <td class="px-3 py-1.5 border-r border-slate-100 relative">
+                {% if f.es_mes_actual %}<span class="absolute left-0 top-1 bottom-1 w-0.5 bg-verde"></span>{% endif %}
+                {{ f.etiqueta }}
+              </td>
+              <td class="px-2 py-1.5 text-right {% if f.cobranza_ars %}text-emerald-700{% else %}text-slate-300{% endif %}">{% if f.cobranza_ars %}{{ f.cobranza_ars|floatformat:0|intcomma }}{% else %}-{% endif %}</td>
+              <td class="px-2 py-1.5 text-right border-r border-slate-100 {% if f.cobranza_usd %}text-emerald-700{% else %}text-slate-300{% endif %}">{% if f.cobranza_usd %}{{ f.cobranza_usd|floatformat:2|intcomma }}{% else %}-{% endif %}</td>
+              <td class="px-2 py-1.5 text-right {% if not f.proyeccion_ars %}text-slate-300{% endif %}">{% if f.proyeccion_ars %}{{ f.proyeccion_ars|floatformat:0|intcomma }}{% else %}-{% endif %}</td>
+              <td class="px-2 py-1.5 text-right border-r border-slate-100 {% if not f.proyeccion_usd %}text-slate-300{% endif %}">{% if f.proyeccion_usd %}{{ f.proyeccion_usd|floatformat:2|intcomma }}{% else %}-{% endif %}</td>
+              <td class="px-2 py-1.5 text-right {% if not f.otorgado_ars %}text-slate-300{% endif %}">{% if f.otorgado_ars %}{{ f.otorgado_ars|floatformat:0|intcomma }}{% else %}-{% endif %}</td>
+              <td class="px-2 py-1.5 text-right {% if not f.otorgado_usd %}text-slate-300{% endif %}">{% if f.otorgado_usd %}{{ f.otorgado_usd|floatformat:0|intcomma }}{% else %}-{% endif %}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+        <tfoot class="bg-slate-100/95 text-slate-900 font-bold sticky bottom-0 border-t border-slate-200 num">
+          <tr>
+            <td class="px-3 py-2 border-r border-slate-200">TOTAL</td>
+            <td class="px-2 py-2 text-right text-emerald-700">{{ resumen_periodos.totales.cobranza.ARS|floatformat:0|intcomma }}</td>
+            <td class="px-2 py-2 text-right border-r border-slate-200 text-emerald-700">{{ resumen_periodos.totales.cobranza.USD|floatformat:2|intcomma }}</td>
+            <td class="px-2 py-2 text-right">{{ resumen_periodos.totales.proyeccion.ARS|floatformat:0|intcomma }}</td>
+            <td class="px-2 py-2 text-right border-r border-slate-200">{{ resumen_periodos.totales.proyeccion.USD|floatformat:2|intcomma }}</td>
+            <td class="px-2 py-2 text-right">{{ resumen_periodos.totales.otorgado.ARS|floatformat:0|intcomma }}</td>
+            <td class="px-2 py-2 text-right">{{ resumen_periodos.totales.otorgado.USD|floatformat:0|intcomma }}</td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

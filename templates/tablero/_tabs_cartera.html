@@ -1,0 +1,30 @@
+{# Navegación unificada por pestañas de la sección Cartera (Préstamos | Cuotas | Cobros + acceso móvil a Resumen) #}
+<div class="mb-5 border-b border-slate-200 flex items-center justify-between gap-3 overflow-x-auto">
+  <nav class="flex items-center gap-1 -mb-px text-xs sm:text-sm font-semibold whitespace-nowrap">
+    <a href="{% url 'tablero:prestamos' %}"
+       class="px-3.5 py-2.5 border-b-2 transition-colors
+              {% if subtab_cartera == 'prestamos' %}border-verde text-verde-prof{% else %}border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300{% endif %}">
+      Préstamos
+    </a>
+    <a href="{% url 'tablero:estados' %}"
+       class="px-3.5 py-2.5 border-b-2 transition-colors
+              {% if subtab_cartera == 'cuotas' %}border-verde text-verde-prof{% else %}border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300{% endif %}">
+      Cuotas y Vencimientos
+    </a>
+    <a href="{% url 'tablero:pagos' %}"
+       class="px-3.5 py-2.5 border-b-2 transition-colors
+              {% if subtab_cartera == 'cobros' %}border-verde text-verde-prof{% else %}border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300{% endif %}">
+      Historial de Cobros
+    </a>
+    <a href="{% url 'tablero:resumen' %}"
+       class="lg:hidden px-3.5 py-2.5 border-b-2 transition-colors
+              {% if subtab_cartera == 'resumen' %}border-verde text-verde-prof{% else %}border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300{% endif %}">
+      Resumen
+    </a>
+  </nav>
+
+  <a href="{% url 'tablero:exportar_respaldo_completo' %}"
+     class="hidden sm:inline-flex items-center px-3 py-1.5 mb-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold shadow-sm transition shrink-0">
+    Excel Maestro (.xlsx)
+  </a>
+</div>
