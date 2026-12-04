@@ -943,3 +943,24 @@ def test_login_doble_submit_y_csrf_vencido_no_muestran_pantalla_403(escenario_we
     assert "Se renovó el código de seguridad" in r_stale.content.decode()
 
 
+
+
+@pytest.mark.parametrize("proxies", [0, 1])
+def test_bloqueo_login_no_se_evade_falsificando_x_forwarded_for(client, escenario_web, settings, proxies):
+    """Rotar la IP inventada en X-Forwarded-For no debe reiniciar el contador de intentos."""
+    settings.PROXIES_CONFIABLES = proxies
+    url_login = reverse("usuarios:login")
+
+    def intentar(i):
+        # Con proxy confiable, este agrega la IP real al final de lo que mandó el cliente.
+        xff = f"10.0.0.{i}, 203.0.113.55" if proxies else f"10.0.0.{i}"
+        return client.post(
+            url_login,
+            {"username": "admin_web", "password": "ClaveIncorrecta999"},
+            HTTP_X_FORWARDED_FOR=xff,
+            REMOTE_ADDR="198.51.100.1",
+        )
+
+    for i in range(5):
+        assert intentar(i).status_code == 200
+    assert intentar(99).status_code == 429

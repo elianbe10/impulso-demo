@@ -58,6 +58,8 @@ STORAGES = {
 # Terminación TLS detrás del proxy inverso de Railway
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 USE_X_FORWARDED_HOST = True
+# Railway antepone un proxy: la IP del cliente es el último valor de X-Forwarded-For
+PROXIES_CONFIABLES = int(os.environ.get("DJANGO_PROXIES_CONFIABLES", "1"))
 SECURE_SSL_REDIRECT = True
 # Permitir que el healthcheck interno HTTP de Railway (/salud/) responda 200 sin redirección 301
 SECURE_REDIRECT_EXEMPT = [r"^salud/$"]

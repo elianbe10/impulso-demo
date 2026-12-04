@@ -121,6 +121,8 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 LOGIN_URL = "usuarios:login"
 LOGIN_REDIRECT_URL = "tablero:inicio"
 LOGOUT_REDIRECT_URL = "usuarios:login"
+# Proxies propios delante de la app que agregan la IP real a X-Forwarded-For (0 = ninguno)
+PROXIES_CONFIABLES = int(os.environ.get("DJANGO_PROXIES_CONFIABLES", "0"))
 CSRF_FAILURE_VIEW = "apps.usuarios.views.csrf_fallo_seguro_view"
 
 # Seguridad de sesión estilo banca móvil:

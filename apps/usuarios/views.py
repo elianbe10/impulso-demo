@@ -4,6 +4,7 @@ import secrets
 import time
 from datetime import timedelta
 
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import logout
 from django.contrib.auth import views as auth_views
@@ -25,12 +26,17 @@ VENTANA_BLOQUEO_MINUTOS = 15
 
 
 def obtener_ip_cliente(request: HttpRequest) -> str:
-    """Obtiene la IP real del cliente detrás del proxy TLS (Railway / local)."""
-    xff = request.META.get("HTTP_X_FORWARDED_FOR", "")
-    if xff:
+    """IP usada para el bloqueo de login.
+
+    X-Forwarded-For lo puede escribir el cliente: solo vale lo que agregan los proxies
+    propios, contando desde la derecha. Sin proxies confiables se usa REMOTE_ADDR.
+    """
+    proxies = int(getattr(settings, "PROXIES_CONFIABLES", 0))
+    if proxies > 0:
+        xff = request.META.get("HTTP_X_FORWARDED_FOR", "")
         partes = [p.strip() for p in xff.split(",") if p.strip()]
-        if partes:
-            return partes[0][:64]
+        if len(partes) >= proxies:
+            return partes[-proxies][:64]
     return (request.META.get("REMOTE_ADDR") or "0.0.0.0")[:64]
 
 
