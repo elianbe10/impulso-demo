@@ -656,11 +656,24 @@
             </td>
             <td class="px-3 py-2.5 text-right num font-semibold text-emerald-700">{{ pg.moneda }} {{ pg.monto|floatformat:2|intcomma }}</td>
             <td class="px-3 py-2.5 text-slate-500">{{ pg.nota|default:"—" }}</td>
-            <td class="px-3 py-2.5 text-right">
+            <td class="px-3 py-2.5 text-right space-x-1">
               <a href="{% url 'tablero:recibo_pago' pg.id %}"
                  class="inline-block px-2.5 py-1 rounded-md bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold border border-slate-200 transition">
                 Recibo
               </a>
+              {% if user.es_admin or pg.dentro_ventana_operador %}
+                <form method="post" action="{% url 'tablero:anular_pago' pg.id %}" class="inline"
+                      onsubmit="const m = prompt('Indicá el motivo obligatorio para anular este pago:'); if(!m) return false; this.motivo.value = m;">
+                  {% csrf_token %}
+                  <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                  <input type="hidden" name="motivo" value="">
+                  <button type="submit" class="px-2.5 py-1 rounded-md bg-white hover:bg-rose-600 text-rose-600 hover:text-white text-[11px] font-semibold border border-rose-200 hover:border-rose-600 transition">
+                    Anular
+                  </button>
+                </form>
+              {% else %}
+                <span class="inline-block px-2 py-1 text-[11px] text-slate-400" title="Superó las 48 hs: requiere usuario Administrador">Solo Admin</span>
+              {% endif %}
             </td>
           </tr>
         {% empty %}

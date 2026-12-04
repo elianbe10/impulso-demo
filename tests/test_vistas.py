@@ -147,8 +147,10 @@ def test_pago_parcial_y_anulacion_desde_estado_de_cuenta(client, escenario_web):
     assert prestamo.deuda_total == Decimal("200000.00")
     assert prestamo.estado == EstadoPrestamo.ACTIVO
 
-    # Anular pago desde UI
+    # Anular pago desde UI: el botón tiene que estar en la ficha del cliente
     pago = Pago.objects.get(prestamo=prestamo)
+    r_ficha = client.get(reverse("tablero:ficha_cliente", args=[prestamo.cliente_id]))
+    assert reverse("tablero:anular_pago", args=[pago.id]) in r_ficha.content.decode()
     r_anul = client.post(
         reverse("tablero:anular_pago", args=[pago.id]),
         {"motivo": "Prueba de anulación"},
